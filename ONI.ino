@@ -2,13 +2,17 @@
  * ONI — ядро (kernel). Проект атаки на ESP32-WROOM32 (наследник MARADER).
  * Архитектура: ядро-скелет + автономные блоки blocks/b_*.h.
  *  - каждый блок: состояние, init, selftest, вердикт;
- *  - радио и SPI-шина — только через явные точки ядра;
+ *  - радио и SPI-шина — только через явные точки ядра (b_bus: арбитр HSPI);
  *  - UI-строки — через T(en,ru) (фундамент RU).
  *
- * Пины — в User_Setup.h TFT_eSPI (общая шина VSPI 18/23/19; CS: TFT5,
- * CC1101-15, NRF24-22, SD-26; DC17 RST16 CE21 GDO0-4 GDO2-2; EC11 32/33/25).
+ * Пины (финальная распиновка 17.12, файл NUserSetup.h.txt с диска F + перенос
+ * boot-strap CSN 15->21, GDO2 2->35):
+ *   VSPI TFT: SCLK18 MOSI23 CS5 DC17 RST16 (MISO не паять)
+ *   HSPI:     SCK14 MISO27 MOSI13; CC1101 CSN21 GDO0-4 GDO2-35; SD CS26
+ *   EC11:     S1=25 S2=33 KEY=32 (фактический монтаж)
  *
- * v0.1: полигон — меню-карусель по модулям, selftest каждого, статус-строка.
+ * v0.4.1: двухуровневое меню WIFI/BLE/RF/SETTINGS; deauth-спам, evil portal,
+ * EAPOL-сниффер -> SD (/handshakes/<SSID>_<bssid>.pcap), RF record/play/sweep.
  * Канон сборки: --fqbn esp32:esp32:esp32:PartitionScheme=huge_app
  */
 #include <Arduino.h>
@@ -16,97 +20,147 @@
 #include "blocks/core.h"
 #include "blocks/b_gfx.h"
 #include "blocks/b_encoder.h"
-#include "blocks/b_wifi.h"
+#include "blocks/b_bus.h"
 #include "blocks/b_sd.h"
-#include "blocks/b_nrf24.h"
+#include "blocks/b_wifi.h"
+#define USE_NRF24 0
+#define USE_CC1101 1
+#if USE_CC1101
 #include "blocks/b_cc1101.h"
+#include "blocks/b_rf.h"
+#endif
+#include "blocks/b_settings.h"
 
-#define FWVER "ONI kernel v0.1"
+#define FWVER "ONI kernel v0.4.1"
 
-enum Screen { SCR_MENU, SCR_TEST, SCR_STATUS };
-static Screen scr = SCR_MENU;
+enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
+static Screen scr = SCR_MENU_MAIN;
 
 struct MenuItem {
   const char* label;
-  void (*test)();
-  char* verdict;
+  void (*fn)();
 };
-static MenuItem MENU[] = {
-  { "TEST ALL",    nullptr,        nullptr }, // спецпункт 0
-  { "NRF24",       nrfSelftest,    nrfVerdict },
-  { "CC1101",      ccSelftest,     ccVerdict },
-  { "SD",          sdSelftest,     sdVerdict },
-  { "WIFI",        wfSelftest,     wfVerdict },
-  { "STATUS",      nullptr,        nullptr }, // спецпункт
+
+// Разделы верхнего уровня
+static MenuItem M_WIFI[] = {
+  { "DEAUTH SPAM",  wfDeauthSpam },
+  { "EVIL PORTAL",  wfEvilPortal },
+  { "SNIFF HS->SD", wfHandshakeSniff },
+  { "WIFI TEST",    wfSelftest },
 };
-#define MENU_N ((int)(sizeof(MENU)/sizeof(MENU[0])))
-#define IT_ALL 0
-#define IT_STATUS (MENU_N - 1)
-static int sel = 0;
+static MenuItem M_BLE[] = {
+  { "COMING SOON",  stAbout }, // BLE вне скоупа (решение: пропустить)
+};
+static MenuItem M_RF[] = {
+  { "RECORD",       rfRecord },
+  { "PLAYBACK",     rfPlayback },
+  { "SWEEP CH0-8",  rfSweep },
+  { "CC1101 TEST",  ccSelftest },
+};
+static MenuItem M_SET[] = {
+  { "SYSTEM INFO",  stSystemInfo },
+  { "SELFTEST ALL", nullptr }, // спец: runAll
+  { "ABOUT",        stAbout },
+};
+
+struct Section { const char* name; MenuItem* items; int n; int sel; };
+static Section SECS[] = {
+  { "WIFI",     M_WIFI, sizeof(M_WIFI)/sizeof(MenuItem), 0 },
+  { "BLE",      M_BLE,  sizeof(M_BLE)/sizeof(MenuItem),  0 },
+  { "RF",       M_RF,   sizeof(M_RF)/sizeof(MenuItem),   0 },
+  { "SETTINGS", M_SET,  sizeof(M_SET)/sizeof(MenuItem),  0 },
+};
+#define SEC_N ((int)(sizeof(SECS)/sizeof(SECS[0])))
+static int sec = 0;
 
 static void runAll() {
-  nrfSelftest();
+#if USE_CC1101
   ccSelftest();
+#endif
   sdSelftest();
   wfSelftest();
-  scr = SCR_TEST; // последний тестовый экран остаётся видимым, сводка ниже
   tft.setTextFont(1);
   tft.setTextColor(TFT_YELLOW);
   tft.setCursor(0, gfxY + 2);
-  tft.printf("ALL: NRF %s CC %s SD %s WF %s", nrfVerdict, ccVerdict, sdVerdict, wfVerdict);
-  logf("[poly] NRF=%s CC=%s SD=%s WF=%s", nrfVerdict, ccVerdict, sdVerdict, wfVerdict);
+  char sum[64]; sum[0] = 0;
+#if USE_CC1101
+  strncat(sum, "CC ", 63); strncat(sum, ccVerdict, 63); strncat(sum, " ", 63);
+#endif
+  strncat(sum, "SD ", 63); strncat(sum, sdVerdict, 63);
+  strncat(sum, " WF ", 63); strncat(sum, wfVerdict, 63);
+  tft.printf("ALL: %s", sum);
+  logf("[poly] %s", sum);
 }
 
-static void drawStatus() {
-  gfxHeader("ONI STATUS");
-  gfxRow(nrfOk, "NRF24  %s", nrfVerdict);
-  gfxRow(ccOk, "CC1101 %s", ccVerdict);
-  gfxRow(sdOk, "SD     %s", sdVerdict);
-  gfxRow(wfOk, "WIFI   %s n=%d", wfVerdict, wfN);
-  gfxNote(T("clk=run  turn=sel", "clk=zapusk  turn=vybor"));
-  gfxNote("LONG=back");
-  gfxRow(true, "heap %u free", ESP.getFreeHeap());
-}
-
-static void drawMenu() {
-  gfxHeader(FWVER);
-  for (int i = 0; i < MENU_N; i++) {
-    bool cur = (i == sel);
+// Карусель: список labels, курсор sel, заголовок, окна 4 пункта (FONT2 16px, 80px)
+static void drawList(const char* title, const char* const* labels, int n, int selIdx,
+                     const char* hint) {
+  gfxHeader(title);
+  const int VIS = 4;
+  int first = 0;
+  if (n > VIS) {
+    first = selIdx - VIS / 2;
+    if (first < 0) first = 0;
+    if (first > n - VIS) first = n - VIS;
+  }
+  int y = gfxY;
+  for (int i = first; i < first + VIS && i < n; i++) {
+    bool cur = (i == selIdx);
     tft.setTextFont(2);
     tft.setTextColor(cur ? TFT_YELLOW : TFT_WHITE);
-    tft.setCursor(0, gfxY);
-    tft.printf("%c%-12s", cur ? '>' : ' ', MENU[i].label);
-    if (MENU[i].verdict) {
-      tft.setTextFont(1);
-      bool ok = (strcmp(MENU[i].verdict, "OK") == 0);
-      tft.setTextColor(ok ? TFT_GREEN : TFT_RED);
-      tft.setCursor(110, gfxY + 4);
-      tft.printf("%s", MENU[i].verdict);
-    }
-    gfxY += 16;
+    tft.setCursor(0, y);
+    tft.printf("%c%-15s", cur ? '>' : ' ', labels[i]);
+    y += 15;
   }
+  if (first > 0) { tft.setTextColor(TFT_SILVER); tft.setTextFont(1); tft.setCursor(150, 17); tft.print("^"); }
+  if (first + VIS < n) { tft.setTextColor(TFT_SILVER); tft.setTextFont(1); tft.setCursor(150, 70); tft.print("v"); }
+  tft.setTextFont(1);
+  tft.setTextColor(TFT_SILVER);
+  tft.setCursor(0, 72);
+  tft.print(hint);
+  gfxY = y;
+}
+
+static const char* const* mainLabels() {
+  static const char* ls[SEC_N];
+  for (int i = 0; i < SEC_N; i++) ls[i] = SECS[i].name;
+  return ls;
+}
+
+static void drawMain() {
+  drawList(FWVER, mainLabels(), SEC_N, sec,
+           T("clk=open turn=sel", "clk=otkrit turn=vybor"));
+}
+
+static void drawSub() {
+  Section& s = SECS[sec];
+  static const char* ls[8];
+  int n = s.n > 8 ? 8 : s.n;
+  for (int i = 0; i < n; i++) ls[i] = s.items[i].label;
+  char title[24]; snprintf(title, sizeof title, "%s", s.name);
+  drawList(title, ls, n, s.sel, T("clk=run turn=sel LONG=back", "clk=run turn=sel LONG=nazad"));
+}
+
+static void enterSection() { scr = SCR_MENU_SUB; drawSub(); }
+
+static void activateSub() {
+  Section& s = SECS[sec];
+  MenuItem& it = s.items[s.sel];
+  logf("[menu] %s/%s", s.name, it.label);
+  if (!it.fn) { // спецпункт SELFTEST ALL
+    runAll();
+    scr = SCR_RUN;
+    tft.setTextFont(1); tft.setTextColor(TFT_SILVER);
+    tft.setCursor(0, gfxY + 2);
+    tft.print("click=back");
+    return;
+  }
+  it.fn();
+  scr = SCR_RUN;
   tft.setTextFont(1);
   tft.setTextColor(TFT_SILVER);
   tft.setCursor(0, gfxY + 2);
-  tft.print(T("clk=run  turn=sel  LONG=selftest-all", "clk=zapusk  turn=vybor  LONG=test-vse"));
-}
-
-static void activate(int item) {
-  if (item == IT_ALL) {
-    runAll();
-    scr = SCR_TEST;
-  } else if (item == IT_STATUS) {
-    drawStatus();
-    scr = SCR_STATUS;
-  } else {
-    MENU[item].test();
-    scr = SCR_TEST;
-    tft.setTextFont(1);
-    tft.setTextColor(TFT_SILVER);
-    tft.setCursor(0, gfxY + 2);
-    tft.print("LONG=back");
-  }
-  logf("[menu] run %s", MENU[item].label);
+  tft.print("click=back");
 }
 
 void setup() {
@@ -114,41 +168,45 @@ void setup() {
   delay(200);
   logf("BOOTMARK %s", FWVER);
 
-  SPI.begin(TFT_SCLK, TFT_MISO, TFT_MOSI);
+  SPI.begin(TFT_SCLK, -1, TFT_MOSI); // VSPI только для TFT (MISO нет)
   gfxInit();
   enc.init();
+  busInit();
 
   wfInit();
   sdInit();
-  nrfInit();
+#if USE_CC1101
   ccInit();
+#endif
+  stInit();
 
-  drawMenu();
+  drawMain();
 }
 
 static void loopDiag() {
   static uint32_t at = 0;
   if (millis() - at < 1000) return;
   at = millis();
-  logf("[pins] CLK25=%d DT33=%d SW32=%d", digitalRead(ENC_CLK), digitalRead(ENC_DT), digitalRead(ENC_SW));
+  logf("[pins] CLK=%d DT=%d SW=%d heap=%u", digitalRead(ENC_CLK), digitalRead(ENC_DT),
+       digitalRead(ENC_SW), ESP.getFreeHeap());
 }
 
 void loop() {
   loopDiag();
   int d = enc.ticks();
-  if (d) logf("[enc] d=%d steps=%d sel=%d scr=%d", d, enc.steps, sel, (int)scr);
-  if (d && scr == SCR_MENU) {
-    sel = ((sel + d) % MENU_N + MENU_N) % MENU_N;
-    drawMenu();
-  }
-
   int ev = enc.poll();
-  if (ev == 1) { // клик
-    if (scr == SCR_MENU) activate(sel);
-    else { drawMenu(); scr = SCR_MENU; }
-  } else if (ev == 2) { // long
-    if (scr == SCR_MENU) { runAll(); scr = SCR_TEST; }
-    else { drawMenu(); scr = SCR_MENU; }
+
+  if (scr == SCR_MENU_MAIN) {
+    if (d) { sec = ((sec + d) % SEC_N + SEC_N) % SEC_N; drawMain(); }
+    if (ev == 1) enterSection();
+    else if (ev == 2) { runAll(); scr = SCR_RUN; }
+  } else if (scr == SCR_MENU_SUB) {
+    Section& s = SECS[sec];
+    if (d) { s.sel = ((s.sel + d) % s.n + s.n) % s.n; drawSub(); }
+    if (ev == 1) activateSub();
+    else if (ev == 2) { drawMain(); scr = SCR_MENU_MAIN; }
+  } else { // SCR_RUN: клик/long = возврат в раздел
+    if (ev == 1 || ev == 2) drawSub(), scr = SCR_MENU_SUB;
   }
   delay(2);
 }

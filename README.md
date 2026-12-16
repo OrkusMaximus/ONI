@@ -9,9 +9,10 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 
 ## Hardware
 - ESP32-WROOM-32, 4MB flash, PartitionScheme=huge_app
-- TFT ST7735S 80x160, nRF24L01+PA/LNA, CC1101, SD, EC11 encoder
-- Shared VSPI: SCLK18 MOSI23 MISO19; CS: TFT5 CC1101-15 NRF24-22 SD-26
-- Control: DC17 RST16 NRF24_CE21 GDO0-4 GDO2-2; EC11 S1=25 S2=33 KEY=32
+- TFT ST7735S 80x160, CC1101, SD, EC11 encoder (nRF24 out of build)
+- VSPI: SCLK18 MOSI23, TFT CS5 DC17 RST16 (no MISO)
+- HSPI (shared, core arbitrates CS): SCK14 MISO27 MOSI13; CC1101 CSN21 GDO0-4 GDO2-35; SD CS26
+- EC11: S1=25 S2=33 KEY=32
 
 ## Build
 arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app"

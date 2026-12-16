@@ -1,14 +1,18 @@
-// Блок GFX: ST7735S 80x160 (rotation 1 = 160x80). Всё отображение — через блок.
+// Блок GFX: ST7735S 80x160. Всё отображение — через блок.
+// GFX_ROT: ед. точка калибровки ориентации. 1 = ландшафт как в v0.4;
+// 3 = те же 160x80, но развёрнуты на 180° (экран «вверх ногами» на корпусе).
 #pragma once
 #include <TFT_eSPI.h>
 #include "core.h"
+
+#define GFX_ROT 3
 
 static TFT_eSPI tft;
 static int gfxY = 0;
 
 static void gfxInit() {
   tft.init();
-  tft.setRotation(1);
+  tft.setRotation(GFX_ROT);
   tft.fillScreen(TFT_BLACK);
   tft.setTextDatum(TL_DATUM);
 }
