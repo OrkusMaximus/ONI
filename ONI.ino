@@ -37,7 +37,7 @@
 #endif
 #include "blocks/b_settings.h"
 
-#define FWVER "ONI kernel v0.9.2"
+#define FWVER "ONI kernel v0.9.4"
 #define ONI_DIAG 0   // 1 = серийный дамп пинов/heap каждую секунду (отладка)
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -46,54 +46,55 @@ static Screen scr = SCR_MENU_MAIN;
 struct MenuItem {
   const char* label;
   void (*fn)();
+  const uint8_t* icon;
 };
 
 // Разделы верхнего уровня
 static MenuItem M_WIFI[] = {
-  { "SCAN",         wfScanView },
-  { "PKT MONITOR",  wfPacketMonitor },
-  { "CHAN ANALYZER",wfChanAnalyzer },
-  { "PROBE SNIFF",  wfProbeSniff },
-  { "DEAUTH SNIFF", wfDeauthSniff },
-  { "RAW CAP->SD",  wfRawCapture },
-  { "DEAUTH SPAM",  wfDeauthSpam },
-  { "DEAUTH TARGET",wfDeauthTarget },
-  { "DEAUTH STA",   wfDeauthTargetSta },
-  { "PMKID SNIFF",  wfPmkidSniff },
-  { "BEACON RANDOM",wfBeaconSpamRandom },
-  { "BEACON LIST",  wfBeaconSpamList },
-  { "AP CLONE",     wfApClone },
-  { "EVIL PORTAL",  wfEvilPortal },
-  { "SNIFF HS->SD", wfHandshakeSniff },
-  { "WIFI TEST",    wfSelftest },
+  { "SCAN",         wfScanView,        IC_WIFI },
+  { "PKT MONITOR",  wfPacketMonitor,   IC_PKT },
+  { "CHAN ANALYZER",wfChanAnalyzer,    IC_BARS },
+  { "PROBE SNIFF",  wfProbeSniff,      IC_RADAR },
+  { "DEAUTH SNIFF", wfDeauthSniff,     IC_SHIELD },
+  { "RAW CAP->SD",  wfRawCapture,      IC_FILE },
+  { "DEAUTH SPAM",  wfDeauthSpam,      IC_BOMB },
+  { "DEAUTH TARGET",wfDeauthTarget,    IC_TARGET },
+  { "DEAUTH STA",   wfDeauthTargetSta, IC_TARGETSTA },
+  { "PMKID SNIFF",  wfPmkidSniff,      IC_KEY },
+  { "BEACON RANDOM",wfBeaconSpamRandom,IC_BROADCAST },
+  { "BEACON LIST",  wfBeaconSpamList,  IC_LIST },
+  { "AP CLONE",     wfApClone,         IC_CLONE },
+  { "EVIL PORTAL",  wfEvilPortal,      IC_PORTAL },
+  { "SNIFF HS->SD", wfHandshakeSniff,  IC_HS },
+  { "WIFI TEST",    wfSelftest,        IC_CHECK },
 };
 static MenuItem M_BLE[] = {
 #if USE_BLE
-  { "BLE ANALYZER", bleAnalyzer },
-  { "BLE FINDMY",   bleFindMySniff },
+  { "BLE ANALYZER", bleAnalyzer,   IC_BLE },
+  { "BLE FINDMY",   bleFindMySniff, IC_APPLE },
 #else
-  { "COMING SOON",  stAbout }, // BLE вне скоупа (решение: пропустить)
+  { "COMING SOON",  stAbout, IC_BLE }, // BLE вне скоупа (решение: пропустить)
 #endif
 };
 static MenuItem M_RF[] = {
-  { "RECORD",       rfRecord },
-  { "PLAYBACK",     rfPlayback },
-  { "SWEEP CH0-8",  rfSweep },
-  { "CC1101 TEST",  ccSelftest },
+  { "RECORD",       rfRecord,  IC_RECORD },
+  { "PLAYBACK",     rfPlayback, IC_PLAY },
+  { "SWEEP CH0-8",  rfSweep,   IC_SWEEP },
+  { "CC1101 TEST",  ccSelftest, IC_CHIP },
 };
 static MenuItem M_SET[] = {
-  { "SYSTEM INFO",  stSystemInfo },
-  { "FILE BROWSER", stFileBrowser },
-  { "SELFTEST ALL", nullptr }, // спец: runAll
-  { "ABOUT",        stAbout },
+  { "SYSTEM INFO",  stSystemInfo, IC_INFO },
+  { "FILE BROWSER", stFileBrowser, IC_FOLDER },
+  { "SELFTEST ALL", nullptr,      IC_CHECK }, // спец: runAll
+  { "ABOUT",        stAbout,      IC_ABOUT },
 };
 
-struct Section { const char* name; MenuItem* items; int n; int sel; };
+struct Section { const char* name; MenuItem* items; int n; int sel; const uint8_t* icon; };
 static Section SECS[] = {
-  { "WIFI",     M_WIFI, sizeof(M_WIFI)/sizeof(MenuItem), 0 },
-  { "BLE",      M_BLE,  sizeof(M_BLE)/sizeof(MenuItem),  0 },
-  { "RF",       M_RF,   sizeof(M_RF)/sizeof(MenuItem),   0 },
-  { "SETTINGS", M_SET,  sizeof(M_SET)/sizeof(MenuItem),  0 },
+  { "WIFI",     M_WIFI, sizeof(M_WIFI)/sizeof(MenuItem), 0, IC_WIFI },
+  { "BLE",      M_BLE,  sizeof(M_BLE)/sizeof(MenuItem),  0, IC_BLE },
+  { "RF",       M_RF,   sizeof(M_RF)/sizeof(MenuItem),   0, IC_RF },
+  { "SETTINGS", M_SET,  sizeof(M_SET)/sizeof(MenuItem),  0, IC_GEAR },
 };
 #define SEC_N ((int)(sizeof(SECS)/sizeof(SECS[0])))
 static int sec = 0;
@@ -117,53 +118,47 @@ static void runAll() {
   logf("[poly] %s", sum);
 }
 
-// Карусель: список labels, курсор sel, заголовок, окна 4 пункта (FONT2 16px, 80px)
-static void drawList(const char* title, const char* const* labels, int n, int selIdx,
+// Карточка функции: ОДНА крупная иконка (16x16 x3 = 48 px) + подпись font2.
+// 160x80: иконка по центру сверху, подпись под ней, полоса счётчика (i/n) и
+// подсказка — в нижней полосе. Перерисовка только при смене выбора.
+static void drawCard(const char* title, const uint8_t* const* icons,
+                     const char* const* labels, int n, int selIdx,
                      const char* hint) {
-  gfxHeader(title);
-  const int VIS = 4;
-  int first = 0;
-  if (n > VIS) {
-    first = selIdx - VIS / 2;
-    if (first < 0) first = 0;
-    if (first > n - VIS) first = n - VIS;
-  }
-  int y = gfxY;
-  for (int i = first; i < first + VIS && i < n; i++) {
-    bool cur = (i == selIdx);
-    tft.setTextFont(2);
-    tft.setTextColor(cur ? TFT_YELLOW : TFT_WHITE);
-    tft.setCursor(0, y);
-    tft.printf("%c%-15s", cur ? '>' : ' ', labels[i]);
-    y += 15;
-  }
-  if (first > 0) { tft.setTextColor(TFT_SILVER); tft.setTextFont(1); tft.setCursor(150, 17); tft.print("^"); }
-  if (first + VIS < n) { tft.setTextColor(TFT_SILVER); tft.setTextFont(1); tft.setCursor(150, 70); tft.print("v"); }
+  // Геометрия впритык под 160x80: title font1 0..8, иконка 8..56,
+  // подпись font2 56..72, подсказка font1 72..80.
+  gfxClearScreen();
+  tft.setTextFont(1);
+  tft.setTextColor(TFT_CYAN);
+  tft.setCursor(0, 0);
+  tft.print(title);
+  int scale = 3, iw = 16 * scale;
+  gfxIcon(icons[selIdx], (160 - iw) / 2, 8, scale, TFT_CYAN);
+  const char* lb = labels[selIdx];
+  tft.setTextFont(2);
+  tft.setTextColor(TFT_YELLOW);
+  int w = tft.textWidth(lb);
+  tft.setCursor(w > 160 ? 0 : (160 - w) / 2, 56);
+  tft.print(lb);
   tft.setTextFont(1);
   tft.setTextColor(TFT_SILVER);
   tft.setCursor(0, 72);
-  tft.print(hint);
-  gfxY = y;
-}
-
-static const char* const* mainLabels() {
-  static const char* ls[SEC_N];
-  for (int i = 0; i < SEC_N; i++) ls[i] = SECS[i].name;
-  return ls;
+  tft.printf("%d/%d  %s", selIdx + 1, n, hint);
 }
 
 static void drawMain() {
-  drawList(FWVER, mainLabels(), SEC_N, sec,
-           T("clk=open turn=sel", "clk=otkrit turn=vybor"));
+  static const uint8_t* icons[SEC_N];
+  static const char* ls[SEC_N];
+  for (int i = 0; i < SEC_N; i++) { icons[i] = SECS[i].icon; ls[i] = SECS[i].name; }
+  drawCard(FWVER, icons, ls, SEC_N, sec, T("clk=open", "clk=otkrit"));
 }
 
 static void drawSub() {
   Section& s = SECS[sec];
+  static const uint8_t* icons[24];
   static const char* ls[24]; // запас: разделы не длиннее 16 пунктов
   int n = s.n;
-  for (int i = 0; i < n; i++) ls[i] = s.items[i].label;
-  char title[24]; snprintf(title, sizeof title, "%s", s.name);
-  drawList(title, ls, n, s.sel, T("clk=run turn=sel LONG=back", "clk=run turn=sel LONG=nazad"));
+  for (int i = 0; i < n; i++) { icons[i] = s.items[i].icon; ls[i] = s.items[i].label; }
+  drawCard(s.name, icons, ls, n, s.sel, T("clk=run LONG=back", "clk=run LONG=nazad"));
 }
 
 static void enterSection() { scr = SCR_MENU_SUB; drawSub(); }

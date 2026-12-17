@@ -6,8 +6,8 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 ## Features — WIFI
 
 - `SCAN` — активный скан 2.4 ГГц, список AP на экране: SSID, канал, RSSI. Выбор энкодером, клик = выход. Скан кэшируется и переиспользуется остальными функциями (повторный скан внутри promisc-mode возвращает FAILED — отсюда единый пре-скан).
-- `PKT MONITOR` — широкополосный монитор трафика в promisc-mode: счётчик всех кадров, скорость в кадрах/с, хоп по каналам 1–11.
-- `CHAN ANALYZER` — 10-секундный замер загрузки каналов 1–11, гистограмма в двух колонках (масштаб от максимума).
+- `PKT MONITOR` — широкополосный монитор трафика в promisc-mode: счётчик всех кадров, скорость в кадрах/с, хоп по каналам 1–13.
+- `CHAN ANALYZER` — 10-секундный замер загрузки каналов 1–13, гистограмма в двух колонках (масштаб от максимума).
 - `PROBE SNIFF` — перехват Probe Request, имена ищущих сетей в serial-лог (tag 0 из tagged-параметров кадра).
 - `DEAUTH SNIFF` — детект кадров Deauth/Disassociation (по маске подтипов), счётчик атак в эфире.
 - `RAW CAP->SD` — слепой дамп всех кадров в pcap на SD: `/wifi/captures/raw_NNN.pcap` (LINKTYPE_IEEE802_11 = 105, читается Wireshark).
@@ -15,7 +15,7 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 - `DEAUTH TARGET` — точечный deauth: выбор AP из скан-списка энкодером, удар по его BSSID на его канале.
 - `DEAUTH STA` — deauth по паре (AP, станция): выбор AP, 10 с сбор станций (кадры с `addr1 = AP` → адрес станции в `addr2`), выбор станции энкодером, удар с `addr1 = станция`.
 - `PMKID SNIFF` — пассивный сбор PMKID из EAPOL Key-Info (msg1), запись в `/handshakes/pmkid.22000` для `hashcat -m 22000`. vendor-элемент `DD 14 00-0F-AC-04` ищется самодетектом по кадру, без фиксированных смещений (устойчиво к QoS-заголовкам). Дедуп по паре (AP, STA), экранирование SSID по формату 22000. Ключевое: STA в строке = `addr1` кадра msg1, подстановка чужого MAC ломает хеш.
-- `BEACON RANDOM` — рассылка beacon-кадров (fc 0x80, теги SSID/rates/RSN WPA2) со случайными SSID/BSSID по каналам 1–11.
+- `BEACON RANDOM` — рассылка beacon-кадров (fc 0x80, теги SSID/rates/RSN WPA2) со случайными SSID/BSSID по каналам 1–13.
 - `BEACON LIST` — beacon-спам из имён, собранных сканом.
 - `AP CLONE` — beacon от имени выбранной точки (её SSID/BSSID/канал).
 - `EVIL PORTAL` — фишинг-портал: softAP + DNS (53) + captive-редирект на портал, перехват форм `/login` в `/logs/portal.log`. Хендлеры Android (`/generate_204`) и iOS (`/hotspot-detect.html`, `/library.js`). WebServer пересоздаётся на каждую сессию: повторная регистрация хендлеров на живом объекте удваивала обработку и дублировала логи.

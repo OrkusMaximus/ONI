@@ -98,16 +98,11 @@ static void bleAnalyzer() {
       uint32_t rate = (s_bleAdv - lastAdv) * 2; // за 500 мс → пакетов/с
       lastAdv = s_bleAdv;
       snprintf(vb, sizeof vb, "dev=%d adv/s=%lu", s_bleN, rate);
-      gfxHeader("BLE ANALYZER");
-      gfxNote(vb);
+      gfxRowAt(17, TFT_SILVER, "%s", vb);      // очистка полосы, без fillScreen
       for (int i = 0; i < s_bleN && i < 5; i++) {
-        tft.setTextFont(1);
-        tft.setTextColor(TFT_WHITE);
-        tft.setCursor(0, gfxY);
         char nm[10];
         snprintf(nm, 10, "%s", s_ble[i].name[0] ? s_ble[i].name : bleVendor(s_ble[i].cid));
-        tft.printf("%-9s%4d", nm, s_ble[i].rssi);
-        gfxY += 10;
+        gfxRowAt(27 + i * 10, TFT_WHITE, "%-9s%4d", nm, s_ble[i].rssi);
       }
       lastDraw = millis();
     }

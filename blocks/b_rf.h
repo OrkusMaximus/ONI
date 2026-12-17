@@ -37,34 +37,34 @@ static void rfRecord() {
   wfBeginBusy();
   int pkts = 0;
   uint8_t buf[64];
-  uint32_t lastPkt = millis();
   while (wfBusy && !wfStopRequested()) {
     if (ELECHOUSE_cc1101.CheckReceiveFlag() > 0) {
       int n = ELECHOUSE_cc1101.ReceiveData(buf);
       if (n > 0) {
         pkts++;
-        lastPkt = millis();
         memcpy((void*)s_rfLast, buf, n > 64 ? 64 : n);
         s_rfLastLen = n > 64 ? 64 : n;
-        gfxStatus("pkts=%d len=%d saved", pkts, n);
-      }
-    }
-    if (millis() - lastPkt > 5000) { // 5 c тишины = конец записи
-      if (s_rfLastLen > 0 && sdBeginWork()) {
-        char path[64];
-        snprintf(path, sizeof path, "/rf/captures/cap_%03d.raw", rfCapCount() % 1000);
-        File f = SD.open(path, FILE_WRITE);
-        if (f) {
-          uint32_t hz = (uint32_t)(RF_MHZ * 1000000UL);
-          uint16_t br = 0, ln = s_rfLastLen;
-          f.write((uint8_t*)&hz, 4); f.write((uint8_t*)&br, 2); f.write((uint8_t*)&ln, 2);
-          f.write(s_rfLast, s_rfLastLen);
-          f.close();
-          logf("[rf] saved %s len=%d", path, s_rfLastLen);
+        gfxStatus("pkts=%d len=%d", pkts, n);
+        // Захват пишем СРАЗУ: арбитр не допускает вложенного владения,
+        // поэтому на время SD отпускаем шину 'C' и берём её снова.
+        if (s_rfLastLen > 0 && sdBeginWork()) {
+          char path[64];
+          int idx = rfCapCount();
+          snprintf(path, sizeof path, "/rf/captures/cap_%03d.raw", idx % 1000);
+          if (SD.exists(path)) snprintf(path, sizeof path, "/rf/captures/cap_x%03d.raw", idx % 1000);
+          File f = SD.open(path, FILE_WRITE);
+          if (f) {
+            uint32_t hz = (uint32_t)(RF_MHZ * 1000000UL);
+            uint16_t br = 0, ln = s_rfLastLen;
+            f.write((uint8_t*)&hz, 4); f.write((uint8_t*)&br, 2); f.write((uint8_t*)&ln, 2);
+            f.write(s_rfLast, s_rfLastLen);
+            f.close();
+            logf("[rf] saved %s len=%d", path, s_rfLastLen);
+            gfxStatus("pkts=%d saved %s", pkts, path + 13);
+          }
+          sdEndWork();
         }
-        sdEndWork();
       }
-      lastPkt = millis(); // цикл новой записи
     }
     delay(2);
   }
@@ -100,9 +100,18 @@ static void rfPlayback() {
   if (!ccReady()) { gfxNote("CC1101 FAIL"); return; }
   if (!busTake('C')) { gfxNote("bus busy"); return; }
   if (s_rfLastLen == 0) {
-    int c = sdReady() ? rfCapCount() : 0;
+    // SD-доступ при держимой шине 'C' невозможен (арбитр запрещает вложенное
+    // владение): отпускаем 'C', считаем/грузим, берём обратно.
+    int c = 0;
+    busGive('C');
+    if (sdReady() && sdBeginWork()) { c = rfCapCount(); sdEndWork(); }
     gfxNote(c > 0 ? "loading last cap" : "no cap in RAM/SD");
-    if (c > 0 && rfLoadFile((c - 1) % 1000) == 0) { busGive('C'); return; }
+    if (c > 0) {
+      int n = 0;
+      for (int i = c - 1; i >= 0 && n == 0; i--) n = rfLoadFile(i);
+      if (!busTake('C')) { gfxNote("bus lost"); return; }
+      if (n == 0) { busGive('C'); return; }
+    } else if (!busTake('C')) { gfxNote("bus lost"); return; }
   }
   if (s_rfLastLen == 0) { gfxNote("nothing to play"); busGive('C'); return; }
   gfxNote("key=stop after burst");

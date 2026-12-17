@@ -1,4 +1,4 @@
-// Блок ENCODER: EC11 (S1=ENC_CLK 32, S2=ENC_DT 33, KEY=ENC_SW 25).
+// Блок ENCODER: EC11 (S1=ENC_CLK 25, S2=ENC_DT 33, KEY=ENC_SW 32).
 // Квадратура: 4 фронта/щелчок -> getCount()/4. Кнопка: INPUT_PULLUP,
 // debounce 20 мс (GPIO25 шумный — без debounce ложные срабатывания, проверено),
 // клик < 400 мс, long >= 400 мс.

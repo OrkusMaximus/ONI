@@ -29,7 +29,7 @@ static void stSystemInfo() {
     gfxRow(true, "rf captures=%d", n);
     sdEndWork();
   }
-  gfxNote("pins: HSPI 14/13/27 CC21 SD26");
+  gfxNote("pins: HSPI S14 M13; MISO CC12 SD27");
   gfxNote("VSPI 18/23 TFT CS5");
 }
 
@@ -86,14 +86,18 @@ static void fbShowFile(const char* path) {
   File f = SD.open(path, FILE_READ);
   if (!f) { gfxNote("open FAIL"); return; }
   gfxNote(path);
+  // readStringUntil на двоичном/большом файле собирал String до '\n' или EOF
+  // → пик heap и риск OOM. Побайтовый reading с фиксированным буфером.
   int y = 0;
-  while (f.available() && y < 5) {
-    String ln = f.readStringUntil('\n');
-    tft.setTextFont(1); tft.setTextColor(TFT_WHITE);
-    tft.setCursor(0, gfxY + y * 10);
-    tft.print(ln.substring(0, 26).c_str());
-    y++;
+  char ln[28]; int li = 0; int ch;
+  while (y < 5 && (ch = f.read()) >= 0) {
+    if (ch == '\n' || li == 26) {
+      ln[li] = 0;
+      gfxRowAt(gfxY + y * 10, TFT_WHITE, "%s", ln);
+      y++; li = 0;
+    } else if (ch >= 0x20 && ch < 0x7F) ln[li++] = (char)ch;
   }
+  if (li && y < 5) { ln[li] = 0; gfxRowAt(gfxY + y * 10, TFT_WHITE, "%s", ln); }
   f.close();
   while (enc.poll() == 0) delay(20); // клик/long = выход
 }
@@ -105,25 +109,29 @@ static void stFileBrowser() {
     int n = fbReadDir(path);
     int sel = 0;
     int act = 0; // 0 = нет, 1 = открыть sel, 2 = вверх
+    int drawn = -1;
     while (!act) {
-      gfxHeader("SD FILES");
-      gfxNote(path);
-      if (n == 0) gfxNote("(empty)");
-      int first = 0;
-      if (n > 4) {
-        first = sel - 2;
-        if (first < 0) first = 0;
-        if (first > n - 4) first = n - 4;
+      if (drawn != sel) {        // fillScreen только при смене каталога/выбора
+        gfxHeader("SD FILES");
+        gfxNote(path);
+        if (n == 0) gfxNote("(empty)");
+        int first = 0;
+        if (n > 4) {
+          first = sel - 2;
+          if (first < 0) first = 0;
+          if (first > n - 4) first = n - 4;
+        }
+        for (int i = first; i < first + 4 && i < n; i++) {
+          tft.setTextFont(1);
+          tft.setTextColor(i == sel ? TFT_YELLOW : TFT_WHITE);
+          tft.setCursor(0, gfxY);
+          if (s_fbDir[i]) tft.printf("> %-15s/", s_fbName[i]);
+          else tft.printf("  %-15s %5lu", s_fbName[i], (unsigned long)s_fbSize[i]);
+          gfxY += 10;
+        }
+        gfxNote("clk=open long=up");
+        drawn = sel;
       }
-      for (int i = first; i < first + 4 && i < n; i++) {
-        tft.setTextFont(1);
-        tft.setTextColor(i == sel ? TFT_YELLOW : TFT_WHITE);
-        tft.setCursor(0, gfxY);
-        if (s_fbDir[i]) tft.printf("> %-15s/", s_fbName[i]);
-        else tft.printf("  %-15s %5lu", s_fbName[i], (unsigned long)s_fbSize[i]);
-        gfxY += 10;
-      }
-      gfxNote("clk=open long=up");
       int d = enc.ticks();
       int ev = enc.poll();
       if (n > 0 && d) sel = ((sel + d) % n + n) % n;

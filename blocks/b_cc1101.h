@@ -43,9 +43,9 @@ static void ccSelftest() {
   delayMicroseconds(10);
   int misoLo = digitalRead(CC1101_MISO);
   digitalWrite(CC1101_CSN, HIGH);
-  gfxRow(misoHi == 1, "0 MISO27 idle=%d CSlo=%d GDO=%d/%d", misoHi, misoLo, gdo0Hi, gdo2Hi);
+  gfxRow(misoHi == 1, "0 MISO12 idle=%d CSlo=%d GDO=%d/%d", misoHi, misoLo, gdo0Hi, gdo2Hi);
   gfxRow(ccOk, "1 version 0x%02X %s", ccVer, ccOk ? "PASS" : "FAIL");
-  if (ccVer == 0x00) gfxNote("  0x00: no power/wire (CS21/VCC/MISO27)");
+  if (ccVer == 0x00) gfxNote("  0x00: no power/wire (CS21/VCC/MISO12)");
   if (ccVer == 0xFF) gfxNote("  0xFF: MISO stuck");
   if (!ccOk) { snprintf(ccVerdict, sizeof ccVerdict, "FAIL"); busGive('C'); return; }
 
