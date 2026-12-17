@@ -46,9 +46,7 @@ static void rfRecord() {
         lastPkt = millis();
         memcpy((void*)s_rfLast, buf, n > 64 ? 64 : n);
         s_rfLastLen = n > 64 ? 64 : n;
-        tft.setTextFont(1); tft.setTextColor(TFT_YELLOW);
-        tft.setCursor(0, 64);
-        tft.printf("pkts=%d len=%d saved", pkts, n);
+        gfxStatus("pkts=%d len=%d saved", pkts, n);
       }
     }
     if (millis() - lastPkt > 5000) { // 5 c тишины = конец записи
@@ -115,9 +113,7 @@ static void rfPlayback() {
   for (int k = 0; k < 8; k++) {
     ELECHOUSE_cc1101.SendData(s_rfLast, s_rfLastLen, 10);
     reps++;
-    tft.setTextFont(1); tft.setTextColor(TFT_YELLOW);
-    tft.setCursor(0, 64);
-    tft.printf("sent %d/%d len=%d", reps, 8, s_rfLastLen);
+    gfxStatus("sent %d/%d len=%d", reps, 8, s_rfLastLen);
     if (wfStopRequested()) break;
   }
   ELECHOUSE_cc1101.SpiStrobe(0x39);
@@ -142,9 +138,7 @@ static void rfSweep() {
     ELECHOUSE_cc1101.SetTx();
     for (int k = 0; k < 4; k++) ELECHOUSE_cc1101.SendData(pat, 8, 5);
     ELECHOUSE_cc1101.SpiStrobe(0x39);
-    tft.setTextFont(1); tft.setTextColor(TFT_YELLOW);
-    tft.setCursor(0, 64);
-    tft.printf("ch=%d tx4", ch);
+    gfxStatus("ch=%d tx4", ch);
     delay(50);
   }
   wfEndBusy();

@@ -131,9 +131,7 @@ static void bleFindMySniff() {
     for (int i = 0; i < s_bleN; i++)
       if (s_ble[i].cid == 0x004C && !s_ble[i].counted) { s_ble[i].counted = 1; apple++; }
     if (millis() - lastDraw >= 500) {
-      tft.setTextFont(1); tft.setTextColor(TFT_YELLOW);
-      tft.setCursor(0, 64);
-      tft.printf("dev=%d apple=%lu d=%lu", s_bleN, apple, apple - lastApple);
+      gfxStatus("dev=%d apple=%lu d=%lu", s_bleN, apple, apple - lastApple);
       lastApple = apple;
       lastDraw = millis();
     }

@@ -5,10 +5,10 @@
  *  - радио и SPI-шина — только через явные точки ядра (b_bus: арбитр HSPI);
  *  - UI-строки — через T(en,ru) (фундамент RU).
  *
- * Пины (финальная распиновка 17.12, файл NUserSetup.h.txt с диска F + перенос
- * boot-strap CSN 15->21, GDO2 2->35):
+ * Пины (канон F NUserSetup.h.txt от 20:54 17.12; MISO разделён по модулям):
  *   VSPI TFT: SCLK18 MOSI23 CS5 DC17 RST16 (MISO не паять)
- *   HSPI:     SCK14 MISO27 MOSI13; CC1101 CSN21 GDO0-4 GDO2-35; SD CS26
+ *   HSPI:     SCK14 MOSI13; MISO: CC1101=12, SD=27 (арбитр b_bus.h
+ *             перенастраивает хост под владельца); CC1101 CSN21 GDO0-4 GDO2-35
  *   EC11:     S1=25 S2=33 KEY=32 (фактический монтаж)
  *
  * v0.5.0: двухуровневое меню WIFI/BLE/RF/SETTINGS; SCAN-список AP на экране,
@@ -37,7 +37,7 @@
 #endif
 #include "blocks/b_settings.h"
 
-#define FWVER "ONI kernel v0.8.0"
+#define FWVER "ONI kernel v0.9.2"
 #define ONI_DIAG 0   // 1 = серийный дамп пинов/heap каждую секунду (отладка)
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -58,6 +58,8 @@ static MenuItem M_WIFI[] = {
   { "RAW CAP->SD",  wfRawCapture },
   { "DEAUTH SPAM",  wfDeauthSpam },
   { "DEAUTH TARGET",wfDeauthTarget },
+  { "DEAUTH STA",   wfDeauthTargetSta },
+  { "PMKID SNIFF",  wfPmkidSniff },
   { "BEACON RANDOM",wfBeaconSpamRandom },
   { "BEACON LIST",  wfBeaconSpamList },
   { "AP CLONE",     wfApClone },
