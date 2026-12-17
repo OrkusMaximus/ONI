@@ -545,9 +545,15 @@ static void wfRawCapture() {
 }
 
 // Channel Analyzer: счётчики по каналам за 10 с, гистограмма 13 каналов.
+// Зоны: заголовок 0..16 | фаза замера: крупный отсчёт 24..56 + pkts 58..68;
+// фаза результата: гистограмма 16..72 (2 колонки × 7 строк по 8 px) |
+// подсказка 72..80. Статус-полоса не используется.
 static void wfChanAnalyzer() {
   gfxHeader("CHAN ANALYZER");
-  gfxNote("10s count ch1-13 long=stop");
+  tft.setTextFont(1);
+  tft.setTextColor(TFT_SILVER);
+  tft.setCursor(0, 72);
+  tft.print("10s count ch1-13  long=stop");
   snifMask(0);
   s_snW = s_snR = 0; s_snPkts = 0;
   memset((void*)s_snChUtil, 0, sizeof s_snChUtil);
@@ -555,7 +561,7 @@ static void wfChanAnalyzer() {
   esp_wifi_set_promiscuous(true);
   wfBeginBusy();
   uint8_t ch = 1;
-  uint32_t chAt = 0, t0 = millis();
+  uint32_t chAt = 0, t0 = millis(), shown = 0xFFFFFFFF;
   while (wfBusy && !wfStopRequested() && millis() - t0 < 10000) {
     if (millis() - chAt >= 700) {
       esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
@@ -563,15 +569,17 @@ static void wfChanAnalyzer() {
       chAt = millis();
     }
     while (s_snR != s_snW) { s_snR = (s_snR + 1) % SNIF_Q_LEN; } // только счётчики
-    wfSpamPrintf("t=%lus pkts=%lu", (millis() - t0) / 1000, s_snPkts);
+    uint32_t rem = 10 - (millis() - t0) / 1000;
+    if (rem != shown) { gfxBig(24, 2, TFT_YELLOW, "%lus left", rem); shown = rem; }
+    gfxRowAt(58, TFT_SILVER, "pkts=%lu  ch%02d", s_snPkts, ch);
     delay(2);
   }
   esp_wifi_set_promiscuous(false);
   wfEndBusy();
   uint16_t mx = 1;
   for (int i = 0; i < 13; i++) if (s_snChUtil[i] > mx) mx = s_snChUtil[i];
-  // 13 каналов в 2 колонки по 7 строк (шаг 8 px от y=16 до 72 — полоса
-  // статуса не затирается). Бар = 6 символов, масштаб от максимума.
+  // 13 каналов в 2 колонки по 7 строк (шаг 8 px, y=16..72). Бар = 6 симв.
+  tft.fillRect(0, 16, 160, 56, TFT_BLACK);
   tft.setTextFont(1);
   for (int i = 0; i < 13; i++) {
     int col = i / 7, row = i % 7;

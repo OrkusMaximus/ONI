@@ -8,7 +8,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FWVER_SHORT "v0.10.1"
+#define FWVER_SHORT "v0.10.2"
 
 struct BlockDesc {
   const char* name;
