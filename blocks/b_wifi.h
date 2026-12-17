@@ -74,30 +74,49 @@ static bool wfStopRequested() {
 static void wfBeginBusy() { wfBusy = true; enc.poll(); }
 static void wfEndBusy()   { wfBusy = false; }
 
-// UI списка AP: 5 строк 6x8, окно с прокруткой.
+// UI списка AP: ОДНА запись на экран (карточка), крупный шрифт.
+// y: 0 заголовок+i/n (font1), 10 иконка wifi x2 (32 px), 44 SSID (font2, до
+// 20 симв.), 62 BSSID/канал/RSSI (font1), 72 подсказка. Перерисовка только
+// при смене выбора.
 // Вход: title, hint. Выход: -1 = выход (long, или клик при clickExit),
 // иначе индекс выбранного AP (клик).
 static int wfApListUi(const char* title, const char* hint, bool clickExit) {
   int n = s_apN, sel = 0, drawn = -1;
   for (;;) {
-    if (drawn != sel) {          // fillScreen только при СМЕНЕ экрана/выбора
-      gfxHeader(title);
-      if (n == 0) gfxNote("no nets (scan fail?)");
-      int first = 0;
-      if (n > 5) {
-        first = sel - 2;
-        if (first < 0) first = 0;
-        if (first > n - 5) first = n - 5;
-      }
-      for (int i = first; i < first + 5 && i < n; i++) {
+    if (drawn != sel) {          // полный экран только при СМЕНЕ выбора
+      gfxClearScreen();
+      tft.setTextFont(1);
+      tft.setTextColor(TFT_CYAN);
+      tft.setCursor(0, 0);
+      if (n == 0) tft.printf("%s  0/0", title);
+      else tft.printf("%s  %d/%d", title, sel + 1, n);
+      gfxIcon(IC_WIFI, (160 - 32) / 2, 10, 2, TFT_CYAN);
+      if (n == 0) {
+        tft.setTextColor(TFT_SILVER);
+        tft.setCursor(0, 44);
+        tft.print("no nets (scan fail?)");
+      } else {
+        ApInfo& a = s_aps[sel];
+        tft.setTextFont(2);
+        tft.setTextColor(TFT_YELLOW);
+        char ss[21]; snprintf(ss, sizeof ss, "%s", a.ssid);  // 20 симв. font2
+        int w = tft.textWidth(ss);
+        tft.setCursor(w > 160 ? 0 : (160 - w) / 2, 44);
+        tft.print(ss);
         tft.setTextFont(1);
-        tft.setTextColor(i == sel ? TFT_YELLOW : TFT_WHITE);
-        tft.setCursor(0, gfxY);
-        tft.printf("%c%-15s c%02d %4d", i == sel ? '>' : ' ', s_aps[i].ssid,
-                   s_aps[i].ch, s_aps[i].rssi);
-        gfxY += 10;
+        tft.setTextColor(TFT_WHITE);
+        char d[40];
+        snprintf(d, sizeof d, "%02X:%02X:%02X:%02X:%02X:%02X c%d %d",
+                 a.bssid[0], a.bssid[1], a.bssid[2], a.bssid[3], a.bssid[4],
+                 a.bssid[5], a.ch, a.rssi);
+        w = tft.textWidth(d);
+        tft.setCursor(w > 160 ? 0 : (160 - w) / 2, 62);
+        tft.print(d);
       }
-      gfxNote(hint);
+      tft.setTextFont(1);
+      tft.setTextColor(TFT_SILVER);
+      tft.setCursor(0, 72);
+      tft.print(hint);
       drawn = sel;
     }
     int d = enc.ticks();
@@ -533,28 +552,41 @@ static void IRAM_ATTR staRxCb(void* buf, wifi_promiscuous_pkt_type_t type) {
   s_stas[i].seen = millis();
 }
 
-// Список станций: UI по образцу wfApListUi. Возвращает индекс или -1.
+// Список станций: карточка по образцу wfApListUi (одна запись, MAC целиком
+// font2 = 136 px, влезает). Возвращает индекс или -1.
 static int wfStaListUi(const char* title, const char* hint, bool clickExit) {
   int sel = 0, drawn = -1;
   for (;;) {
-    if (drawn != sel) {           // fillScreen только при смене выбора
-      gfxHeader(title);
-      if (s_staN == 0) gfxNote("no stations");
-      int first = 0;
-      if (s_staN > 5) {
-        first = sel - 2;
-        if (first < 0) first = 0;
-        if (first > s_staN - 5) first = s_staN - 5;
-      }
-      for (int i = first; i < first + 5 && i < s_staN; i++) {
+    if (drawn != sel) {           // полный экран только при смене выбора
+      gfxClearScreen();
+      tft.setTextFont(1);
+      tft.setTextColor(TFT_CYAN);
+      tft.setCursor(0, 0);
+      if (s_staN == 0) tft.printf("%s  0/0", title);
+      else tft.printf("%s  %d/%d", title, sel + 1, s_staN);
+      gfxIcon(IC_TARGETSTA, (160 - 32) / 2, 10, 2, TFT_CYAN);
+      if (s_staN == 0) {
+        tft.setTextColor(TFT_SILVER);
+        tft.setCursor(0, 44);
+        tft.print("no stations");
+      } else {
+        StaInfo& st = s_stas[sel];
+        tft.setTextFont(2);
+        tft.setTextColor(TFT_YELLOW);
+        char m[20];
+        snprintf(m, sizeof m, "%02X:%02X:%02X:%02X:%02X:%02X",
+                 st.mac[0], st.mac[1], st.mac[2], st.mac[3], st.mac[4], st.mac[5]);
+        tft.setCursor((160 - tft.textWidth(m)) / 2, 44);
+        tft.print(m);
         tft.setTextFont(1);
-        tft.setTextColor(i == sel ? TFT_YELLOW : TFT_WHITE);
-        tft.setCursor(0, gfxY);
-        tft.printf("%c%02X:%02X:%02X %4d", i == sel ? '>' : ' ',
-                   s_stas[i].mac[0], s_stas[i].mac[1], s_stas[i].mac[2], s_stas[i].rssi);
-        gfxY += 10;
+        tft.setTextColor(TFT_WHITE);
+        tft.setCursor((160 - tft.textWidth("rssi")) / 2, 62);
+        tft.printf("rssi %d", st.rssi);
       }
-      gfxNote(hint);
+      tft.setTextFont(1);
+      tft.setTextColor(TFT_SILVER);
+      tft.setCursor(0, 72);
+      tft.print(hint);
       drawn = sel;
     }
     int d = enc.ticks();
