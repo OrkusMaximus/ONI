@@ -464,15 +464,65 @@ static void probeCb(const SnifPkt& pk) {
     i += 2 + tlen;
   }
 }
+// Таблица атак Deauth/Disassociation: пары (attacker addr2 -> target addr1).
+#define DA_MAX 12
+struct DaPair { uint8_t sa[6], da[6]; uint32_t n, t0, tLast; };
+static DaPair s_daTab[DA_MAX];
+static int s_daN = 0;
+
 static void deauthCb(const SnifPkt& pk) {
   if (pk.len < 26) return;
-  logf("[deauth!] " "%02X:%02X:%02X:%02X:%02X:%02X rssi=%d",
-       pk.data[10], pk.data[11], pk.data[12], pk.data[13], pk.data[14], pk.data[15], pk.rssi);
+  // Таблица атак: пара (addr2=отправитель -> addr1=цель) со счётчиком.
+  // В SD писать на каждый кадр нельзя (шторм = сотни кадров/с), ведём
+  // агрегат, журнал пишем один раз при остановке.
+  const uint8_t* sa = pk.data + 10;
+  const uint8_t* da = pk.data + 4;
+  int i = 0;
+  for (; i < s_daN; i++)
+    if (memcmp(s_daTab[i].sa, sa, 6) == 0 && memcmp(s_daTab[i].da, da, 6) == 0) break;
+  if (i == s_daN) {
+    if (s_daN >= DA_MAX) return;
+    memcpy(s_daTab[i].sa, sa, 6);
+    memcpy(s_daTab[i].da, da, 6);
+    s_daTab[i].n = 0;
+    s_daTab[i].t0 = pk.ms;
+    s_daN++;
+  }
+  s_daTab[i].n++;
+  s_daTab[i].tLast = pk.ms;
+  logf("[deauth!] %02X:%02X:%02X:%02X:%02X:%02X -> %02X:%02X:%02X rssi=%d",
+       sa[0], sa[1], sa[2], sa[3], sa[4], sa[5], da[0], da[1], da[2], pk.rssi);
+}
+
+// Журнал атак на SD: по одной строке на пару за сессию.
+static void daLogWrite() {
+  if (s_daN == 0 || !sdBeginWork()) return;
+  File f = SD.open("/logs/deauth.log", FILE_APPEND);
+  if (f) {
+    for (int i = 0; i < s_daN; i++) {
+      char ln[96];
+      int o = snprintf(ln, sizeof ln, "%lu:", (unsigned long)s_daTab[i].t0);
+      for (int k = 0; k < 6; k++) o += snprintf(ln + o, sizeof ln - o, "%02X", s_daTab[i].sa[k]);
+      ln[o++] = '>';
+      for (int k = 0; k < 6; k++) o += snprintf(ln + o, sizeof ln - o, "%02X", s_daTab[i].da[k]);
+      o += snprintf(ln + o, sizeof ln - o, " x%lu\n", (unsigned long)s_daTab[i].n);
+      f.write((const uint8_t*)ln, o);
+    }
+    f.close();
+  }
+  sdEndWork();
 }
 
 static void wfPacketMonitor() { snifMask(0); snifRun("PKT MONITOR", 100, nullptr, nullptr); }
 static void wfProbeSniff()     { snifMask(1, 0x40); snifRun("PROBE SNIFF", 150, probeCb, nullptr); }
-static void wfDeauthSniff()    { snifMask(2, 0xC0, 0xA0); snifRun("DEAUTH SNIFF", 150, deauthCb, nullptr); }
+static void wfDeauthSniff() {
+  s_daN = 0;
+  snifMask(2, 0xC0, 0xA0);
+  snifRun("DEAUTH SNIFF", 150, deauthCb, nullptr);
+  daLogWrite();                       // журнал пар за сессию: /logs/deauth.log
+  char b[40]; snprintf(b, sizeof b, "pairs=%d  /logs/deauth.log", s_daN);
+  gfxNote(b);
+}
 static void wfRawCapture() {
   char path[64];
   int i = 0;
