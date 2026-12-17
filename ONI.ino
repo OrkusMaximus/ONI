@@ -27,13 +27,17 @@
 #include "blocks/b_wifi.h"
 #define USE_NRF24 0
 #define USE_CC1101 1
+#define USE_BLE 1
 #if USE_CC1101
 #include "blocks/b_cc1101.h"
 #include "blocks/b_rf.h"
 #endif
+#if USE_BLE
+#include "blocks/b_ble.h"
+#endif
 #include "blocks/b_settings.h"
 
-#define FWVER "ONI kernel v0.7.0"
+#define FWVER "ONI kernel v0.8.0"
 #define ONI_DIAG 0   // 1 = серийный дамп пинов/heap каждую секунду (отладка)
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -62,7 +66,12 @@ static MenuItem M_WIFI[] = {
   { "WIFI TEST",    wfSelftest },
 };
 static MenuItem M_BLE[] = {
+#if USE_BLE
+  { "BLE ANALYZER", bleAnalyzer },
+  { "BLE FINDMY",   bleFindMySniff },
+#else
   { "COMING SOON",  stAbout }, // BLE вне скоупа (решение: пропустить)
+#endif
 };
 static MenuItem M_RF[] = {
   { "RECORD",       rfRecord },
@@ -189,6 +198,9 @@ void setup() {
 
   wfInit();
   sdInit();
+#if USE_BLE
+  bleInit();
+#endif
 #if USE_CC1101
   ccInit();
 #endif

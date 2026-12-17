@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.8.0] - 2026-12-17
+### Добавлено
+- BLE-блок (NimBLE 2.6.0, пассивный sniffer): BLE ANALYZER (счётчик adv/с, 5 устройств имя/вендор/RSSI, полный список в serial), BLE FINDMY SNIFF (уникальный счёт Apple company ID 0x004C — наблюдение FindMy/AirTag). Классификация вендоров: Apple 0x004C, Samsung 0x0075, Flipper 0x06D9, Google 0x00E0.
+- Раздел BLE в меню занят реальными функциями (был COMING SOON).
+
+### Исправлено
+- BLE-инициализация использует NimBLE deinit(false) — полный выгрузка BT-контроллера из прошивки исключена (урок v2.0.5: deinit(true) рвёт Wi-Fi coexistence).
+- BLE и Wi-Fi скан разделены по входам в меню: пересечения радио-состояний нет.
+
 ## [0.7.0] - 2026-12-17
 ### Добавлено
 - BEACON SPAM RANDOM: рассылка beacon-кадров (fc 0x80, теги SSID/rates/RSN WPA2) со случайными SSID/BSSID по каналам 1–11.
