@@ -31,7 +31,18 @@ static bool wfReady() { return wfOk; }
 
 static void wfInit() {
   WiFi.mode(WIFI_STA);
-  WiFi.setSleep(false);
+  // ВАЖНО: mode() делает только esp_wifi_init + set_mode; esp_wifi_start()
+  // ядро откладывает до scan/softAP. BT-контроллер при включении вызывает
+  // coex_enable (coexist.a), которая в висячем состоянии (wifi not started)
+  // даёт abort() в coex_core_enable — крачился весь BLE-тракт (v0.11.1,
+  // backtrace: esp_bt_controller_enable(bt.c:1725) -> coex_enable -> abort).
+  // Явный старт драйвера до любого BLE: coex готова.
+  if (esp_wifi_start() != ESP_OK) logf("[wf] esp_wifi_start FAIL");
+  // ЗАПРЕТ setSleep(false): coex_core_condition_check требует WiFi modem
+  // sleep ПРИ включённом BT — со строкой assert "Should enable WiFi modem
+  // sleep when both WiFi and Bluetooth are enabled" и abort(). setSleep(false)
+  // из ранних версий (урок: Wi-Fi без BT) ронял прошивку на старте BLE.
+  // Модем-сон включён по умолчанию — не трогаем.
   wfOk = true;
   snprintf(wfVerdict, sizeof wfVerdict, "OK");
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.11.2] - 2026-12-18
+### Исправлено
+- КРИТИЧНО: крах всей прошивки при входе в ЛЮБУЮ BLE-функцию (`abort()` в `coex_core_enable`, backtrace: `NimBLEDevice::init` -> `esp_bt_controller_enable` -> `coex_enable` -> abort). Причина: `WiFi.setSleep(false)` выключал Wi-Fi modem sleep, а ESP-IDF coex требует modem sleep при включённом Bluetooth (assert-строка в прошивке: "Should enable WiFi modem sleep when both WiFi and Bluetooth are enabled"). Модем-сон оставлен по умолчанию.
+- Добавлен явный `esp_wifi_start()` в wfInit: `WiFi.mode()` делает только init+set_mode, старт драйвера ядро откладывает до scan/softAP, а coex требует запущенный Wi-Fi-драйвер.
+
+### Проверено
+- До фикса: детерминированный abort + ребут на каждом старте BLE-скана (serial-лог, цикл reboot).
+- После: 15 с аптайма с активным BLE-сканом, `abort()` и `Rebooting` в логе отсутствуют.
+- Сборка v0.11.2: 1157013 байт (36% flash), globals 73192 байт (22% RAM). BOOTMARK v0.11.2, SD ok=1, BLE ok, CC1101 0xFF.
+
 ## [0.11.1] - 2026-12-18
 ### Изменено
 - Набор иконок (`blocks/b_icons.h`) заменён на вариант владельца с F-шары (30 иконок 16x16, формат/имена совместимы, все используемые символы на месте).
