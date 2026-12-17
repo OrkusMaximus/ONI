@@ -42,6 +42,9 @@
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
 static Screen scr = SCR_MENU_MAIN;
+// Отдельная точка возврата из SCR_RUN: самотест запускается с ГЛАВНОГО экрана,
+// клик после него обязан вернуть на главный, а не в подменю раздела.
+static Screen runRet = SCR_MENU_MAIN;
 
 struct MenuItem {
   const char* label;
@@ -170,14 +173,14 @@ static void activateSub() {
   logf("[menu] %s/%s", s.name, it.label);
   if (!it.fn) { // спецпункт SELFTEST ALL
     runAll();
-    scr = SCR_RUN;
+    scr = SCR_RUN; runRet = SCR_MENU_SUB;
     tft.setTextFont(1); tft.setTextColor(TFT_SILVER);
     tft.setCursor(0, gfxY + 2);
     tft.print("click=back");
     return;
   }
   it.fn();
-  scr = SCR_RUN;
+  scr = SCR_RUN; runRet = SCR_MENU_SUB;
   tft.setTextFont(1);
   tft.setTextColor(TFT_SILVER);
   tft.setCursor(0, gfxY + 2);
@@ -228,14 +231,17 @@ void loop() {
   if (scr == SCR_MENU_MAIN) {
     if (d) { sec = ((sec + d) % SEC_N + SEC_N) % SEC_N; drawMain(); }
     if (ev == 1) enterSection();
-    else if (ev == 2) { runAll(); scr = SCR_RUN; }
+    else if (ev == 2) { runAll(); scr = SCR_RUN; runRet = SCR_MENU_MAIN; }
   } else if (scr == SCR_MENU_SUB) {
     Section& s = SECS[sec];
     if (d) { s.sel = ((s.sel + d) % s.n + s.n) % s.n; drawSub(); }
     if (ev == 1) activateSub();
     else if (ev == 2) { drawMain(); scr = SCR_MENU_MAIN; }
-  } else { // SCR_RUN: клик/long = возврат в раздел
-    if (ev == 1 || ev == 2) drawSub(), scr = SCR_MENU_SUB;
+  } else { // SCR_RUN: клик/long = возврат туда, откуда запустили
+    if (ev == 1 || ev == 2) {
+      if (runRet == SCR_MENU_MAIN) drawMain(), scr = SCR_MENU_MAIN;
+      else drawSub(), scr = SCR_MENU_SUB;
+    }
   }
   delay(2);
 }
