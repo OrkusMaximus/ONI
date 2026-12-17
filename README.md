@@ -2,7 +2,6 @@
 
 ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 
-Название на английском, описание на русском.
 
 ## Features — WIFI
 
