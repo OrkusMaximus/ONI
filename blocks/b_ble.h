@@ -23,7 +23,7 @@ static bool bleReady() { return bleOk; }
 
 // Busy-статус блока (свой, не чужой wf-флаг): кнопка энкодера = стоп.
 static bool bleBusy = false;
-static bool bleStopRequested() { int ev = enc.poll(); enc.ticks(); return ev != 0; }
+static bool bleStopRequested() { int ev = enc.poll(); enc.ticks(); return ev == 2; }
 static void bleBeginBusy() { bleBusy = true; enc.poll(); }
 static void bleEndBusy()   { bleBusy = false; }
 
@@ -89,7 +89,7 @@ static const char* bleVendor(uint16_t cid) {
 static void bleAnalyzer() {
   gfxHeader("BLE ANALYZER");
   if (!bleStart()) { gfxNote("scan FAIL"); bleOk = false; snprintf(bleVerdict, 8, "FAIL"); return; }
-  gfxNote("passive scan key=stop");
+  gfxNote("passive scan long=stop");
   bleBeginBusy();
   uint32_t lastDraw = 0, lastAdv = 0;
   char vb[48];
@@ -119,7 +119,7 @@ static void bleAnalyzer() {
 static void bleFindMySniff() {
   gfxHeader("BLE FINDMY SNIFF");
   if (!bleStart()) { gfxNote("scan FAIL"); bleOk = false; snprintf(bleVerdict, 8, "FAIL"); return; }
-  gfxNote("Apple 0x004C key=stop");
+  gfxNote("Apple 0x004C long=stop");
   bleBeginBusy();
   uint32_t apple = 0, lastApple = 0, lastDraw = 0;
   while (bleBusy && !bleStopRequested()) {

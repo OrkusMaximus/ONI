@@ -65,11 +65,13 @@ static void wfSelftest() {
   snprintf(wfVerdict, sizeof wfVerdict, wfOk ? "OK" : "FAIL");
 }
 
-// Кнопка = стоп (энкодер игнорируется во время работы функции)
+// Стоп работающей функции = ТОЛЬКО долгое удержание (400 мс), сразу при
+// удержании. Клик во время работы игнорируется: случайное нажатие не роняет
+// запущенный процесс, и не нужно «сначала нажать, потом жать снова».
 static bool wfStopRequested() {
   int ev = enc.poll();
   enc.ticks();
-  return ev != 0;
+  return ev == 2;
 }
 static void wfBeginBusy() { wfBusy = true; enc.poll(); }
 static void wfEndBusy()   { wfBusy = false; }
@@ -199,7 +201,7 @@ static void wfDeauthSpam() {
   gfxHeader("DEAUTH SPAM ALL");
   gfxNote("scan...");
   int n = wfScanList(true);
-  gfxRow(n > 0, "%d aps, rot key=stop", n);
+  gfxRow(n > 0, "%d aps, rot long=stop", n);
   if (n <= 0) return;
   wfBeginBusy();
   long sent = 0;
@@ -229,7 +231,7 @@ static void wfDeauthTarget() {
   ApInfo& a = s_aps[idx];
   gfxHeader("DEAUTH TARGET");
   gfxRow(true, "%-15s c%02d %4d", a.ssid, a.ch, a.rssi);
-  gfxNote("inj AP on target ch key=stop");
+  gfxNote("inj AP on target ch long=stop");
   wfApOnCh(a.ch);
   buildDeauth(a.bssid);
   wfBeginBusy();
@@ -406,7 +408,7 @@ static void snifRun(const char* title, uint32_t hopMs,
     if (!rf) { sdEndWork(); gfxNote("open FAIL"); return; }
     if (rf.size() == 0) hsWritePcapHeader(rf);
   }
-  gfxNote("hop ch1-13 key=stop");
+  gfxNote("hop ch1-13 long=stop");
   s_snW = s_snR = 0; s_snPkts = 0;
   memset((void*)s_snChUtil, 0, sizeof s_snChUtil);
   esp_wifi_set_promiscuous_rx_cb(snifRxCb);
@@ -485,7 +487,7 @@ static void wfRawCapture() {
 // Channel Analyzer: счётчики по каналам за 10 с, гистограмма 13 каналов.
 static void wfChanAnalyzer() {
   gfxHeader("CHAN ANALYZER");
-  gfxNote("10s count ch1-13 key=stop");
+  gfxNote("10s count ch1-13 long=stop");
   snifMask(0);
   s_snW = s_snR = 0; s_snPkts = 0;
   memset((void*)s_snChUtil, 0, sizeof s_snChUtil);
@@ -605,7 +607,7 @@ static void wfStaCollect(int sec) {
   wfBeginBusy();
   uint32_t t0 = millis();
   while (wfBusy && !wfStopRequested() && millis() - t0 < (uint32_t)sec * 1000) {
-    wfSpamPrintf("sta=%d key=stop", s_staN);
+    wfSpamPrintf("sta=%d long=stop", s_staN);
     delay(20);
   }
   esp_wifi_set_promiscuous(false);
@@ -633,7 +635,7 @@ static void wfDeauthTargetSta() {
   gfxHeader("DEAUTH STA: RUN");
   gfxRow(true, "to %02X:%02X:%02X:%02X:%02X:%02X", s_stas[si].mac[0], s_stas[si].mac[1],
          s_stas[si].mac[2], s_stas[si].mac[3], s_stas[si].mac[4], s_stas[si].mac[5]);
-  gfxNote("key=stop");
+  gfxNote("long=stop");
   wfApOnCh(a.ch);
   buildDeauthTo(a.bssid, s_stas[si].mac);
   wfBeginBusy();
@@ -710,7 +712,7 @@ static void wfPmkidSniff() {
   File f = SD.open("/handshakes/pmkid.22000", FILE_APPEND);
   if (!f) { sdEndWork(); gfxNote("open FAIL"); return; }
   gfxRow(cached > 0, "nets cached=%d", cached);
-  gfxNote("promisc ch1-13 key=stop");
+  gfxNote("promisc ch1-13 long=stop");
   s_hsW = s_hsR = 0; s_pmkN = 0;
   memset(s_pmkSeen, 0, sizeof s_pmkSeen);
   esp_wifi_set_promiscuous_rx_cb(pmkidRxCb);
@@ -836,7 +838,7 @@ static void beaconSpamCore(int mode) { // 0 = случайные SSID, 1 = кл�
     if (n <= 0) return;
   }
   int sn = (int)(sizeof(SPAM_SSIDS) / sizeof(SPAM_SSIDS[0]));
-  gfxNote("key=stop");
+  gfxNote("long=stop");
   wfBeginBusy();
   long sent = 0;
   int i = 0;
@@ -879,7 +881,7 @@ static void wfApClone() {
   ApInfo& a = s_aps[idx];
   gfxHeader("AP CLONE");
   gfxRow(true, "%-15s c%02d", a.ssid, a.ch);
-  gfxNote("key=stop");
+  gfxNote("long=stop");
   wfApOnCh(a.ch);
   buildBeacon(a.ssid, a.bssid, true);
   wfBeginBusy();
@@ -957,7 +959,7 @@ static void wfHandshakeSniff() {
   int cached = wfScanList(true);
   if (!sdBeginWork()) { gfxNote("SD mount FAIL"); return; }
   gfxRow(cached > 0, "nets cached=%d", cached);
-  gfxNote("promisc ch1-13 key=stop");
+  gfxNote("promisc ch1-13 long=stop");
   esp_wifi_set_promiscuous_rx_cb(hsRxCb);
   esp_wifi_set_promiscuous(true);
   wfBeginBusy();

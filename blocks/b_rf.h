@@ -33,7 +33,7 @@ static void rfRecord() {
   ELECHOUSE_cc1101.setModulation(2);
   ELECHOUSE_cc1101.setMHZ(RF_MHZ);
   ELECHOUSE_cc1101.SetRx();
-  gfxNote("listening 433.92 key=stop");
+  gfxNote("listening 433.92 long=stop");
   wfBeginBusy();
   int pkts = 0;
   uint8_t buf[64];
@@ -114,7 +114,7 @@ static void rfPlayback() {
     } else if (!busTake('C')) { gfxNote("bus lost"); return; }
   }
   if (s_rfLastLen == 0) { gfxNote("nothing to play"); busGive('C'); return; }
-  gfxNote("key=stop after burst");
+  gfxNote("long=stop after burst");
   ELECHOUSE_cc1101.setModulation(2);
   ELECHOUSE_cc1101.setMHZ(RF_MHZ);
   ELECHOUSE_cc1101.SetTx();
@@ -137,7 +137,7 @@ static void rfSweep() {
   gfxHeader("RF SWEEP");
   if (!ccReady()) { gfxNote("CC1101 FAIL"); return; }
   if (!busTake('C')) { gfxNote("bus busy"); return; }
-  gfxNote("ch0-8 433.92 key=stop");
+  gfxNote("ch0-8 433.92 long=stop");
   ELECHOUSE_cc1101.setModulation(2);
   ELECHOUSE_cc1101.setMHZ(RF_MHZ);
   wfBeginBusy();
