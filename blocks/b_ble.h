@@ -85,24 +85,31 @@ static const char* bleVendor(uint16_t cid) {
   }
 }
 
-// BLE ANALYZER: счётчик adv/с + 5 устройств (имя/вендор, RSSI), key=стоп.
+// BLE ANALYZER: зоны — заголовок+подсказка 0..16, КРУПНЫЙ adv/s 24..56,
+// dev= 58..68, 2 устройства 68..88→(68,74 font1). Перерисовка полос,
+// big — только при смене значения. Полный список — serial-лог.
 static void bleAnalyzer() {
   gfxHeader("BLE ANALYZER");
   if (!bleStart()) { gfxNote("scan FAIL"); bleOk = false; snprintf(bleVerdict, 8, "FAIL"); return; }
-  gfxNote("passive scan long=stop");
+  tft.setTextFont(1); tft.setTextColor(TFT_SILVER); tft.setCursor(0, 72);
+  tft.print("passive scan  long=stop");
   bleBeginBusy();
-  uint32_t lastDraw = 0, lastAdv = 0;
-  char vb[48];
+  uint32_t lastDraw = 0, lastAdv = 0, shown = 0xFFFFFFFF;
   while (bleBusy && !bleStopRequested()) {
     if (millis() - lastDraw >= 500) {
       uint32_t rate = (s_bleAdv - lastAdv) * 2; // за 500 мс → пакетов/с
       lastAdv = s_bleAdv;
-      snprintf(vb, sizeof vb, "dev=%d adv/s=%lu", s_bleN, rate);
-      gfxRowAt(17, TFT_SILVER, "%s", vb);      // очистка полосы, без fillScreen
-      for (int i = 0; i < s_bleN && i < 5; i++) {
+      if (rate != shown) { gfxBig(20, 2, TFT_YELLOW, "%lu adv/s", rate); shown = rate; }
+      gfxRowAt(52, TFT_SILVER, "devices=%d", s_bleN);
+      // Одна строка «последнее устройство» (y=68..76, font1 влезает в 80 px).
+      // Полный список из 12 — в serial-логе по stop.
+      if (s_bleN > 0) {
+        int i = s_bleN - 1;
         char nm[10];
         snprintf(nm, 10, "%s", s_ble[i].name[0] ? s_ble[i].name : bleVendor(s_ble[i].cid));
-        gfxRowAt(27 + i * 10, TFT_WHITE, "%-9s%4d", nm, s_ble[i].rssi);
+        gfxRowAt(62, TFT_WHITE, "last: %-9s%4d", nm, s_ble[i].rssi);
+      } else {
+        gfxRowAt(62, TFT_BLACK, " ");
       }
       lastDraw = millis();
     }
@@ -117,16 +124,18 @@ static void bleAnalyzer() {
 
 // BLE SNIFF FINDMY:Unique-счёт Apple-разметки (0x004C) — наблюдение FindMy/AirTag.
 static void bleFindMySniff() {
-  gfxHeader("BLE FINDMY SNIFF");
+  gfxHeader("BLE FINDMY: Apple");
   if (!bleStart()) { gfxNote("scan FAIL"); bleOk = false; snprintf(bleVerdict, 8, "FAIL"); return; }
-  gfxNote("Apple 0x004C long=stop");
+  tft.setTextFont(1); tft.setTextColor(TFT_SILVER); tft.setCursor(0, 72);
+  tft.print("company 0x004C  long=stop");
   bleBeginBusy();
-  uint32_t apple = 0, lastApple = 0, lastDraw = 0;
+  uint32_t apple = 0, lastApple = 0, lastDraw = 0, shown = 0xFFFFFFFF;
   while (bleBusy && !bleStopRequested()) {
     for (int i = 0; i < s_bleN; i++)
       if (s_ble[i].cid == 0x004C && !s_ble[i].counted) { s_ble[i].counted = 1; apple++; }
     if (millis() - lastDraw >= 500) {
-      gfxStatus("dev=%d apple=%lu d=%lu", s_bleN, apple, apple - lastApple);
+      if (apple != shown) { gfxBig(20, 2, TFT_YELLOW, "%lu apple", apple); shown = apple; }
+      gfxRowAt(52, TFT_SILVER, "dev=%d  new/0.5s=%lu", s_bleN, apple - lastApple);
       lastApple = apple;
       lastDraw = millis();
     }
