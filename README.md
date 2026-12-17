@@ -3,7 +3,7 @@
 ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 
 ## Features
-- WIFI: AP scan list on screen; sniffers on a single promisc core (packet monitor, channel analyzer, probe sniff, deauth sniff, raw capture to SD `/wifi/captures/raw_NNN.pcap`); deauth spam (AP rotation), deauth target (pick by encoder), evil portal (AP + DNS + captive redirect, logins to SD), EAPOL handshake sniffer to `/handshakes/<SSID>_<bssid>.pcap`.
+- WIFI: AP scan list on screen; sniffers on a single promisc core (packet monitor, channel analyzer, probe sniff, deauth sniff, raw capture to SD `/wifi/captures/raw_NNN.pcap`); deauth spam (AP rotation), deauth target (pick by encoder), beacon spam (random/list), AP clone (pick target), evil portal (AP + DNS + captive redirect, logins to SD), EAPOL handshake sniffer to `/handshakes/<SSID>_<bssid>.pcap`.
 - RF (CC1101): packet record to `/rf/captures/cap_NNN.raw`, playback (RAM buffer or last SD capture), channel sweep.
 - SETTINGS: system info, SD file browser (dirs, sizes, text preview), selftest all.
 - UI: two-level carousel menu (WIFI / BLE / RF / SETTINGS), encoder navigation, click = run, long-press = back/stop.

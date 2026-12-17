@@ -447,6 +447,118 @@ static void wfChanAnalyzer() {
   for (int i = 0; i < 11; i++) logf("  ch%-2d %u", i + 1, s_snChUtil[i]);
 }
 
+// ---------- 7. Beacon Spam / AP Clone ----------
+// Beacon: fc 0x80 (mgmt/subtype 8). 24 B заголовок + 12 B fixed (timestamp,
+// interval, caps) + теги SSID/rates/RSN. Инъекция на WIFI_IF_AP с
+// en_sys_ctrl=false: addr2 НЕ подменяется ядром → BSSID поддельный (урок
+// Marauder: на AP-интерфейсе системный контроль переписывает src-MAC).
+// Канал инжекции — через wfApOnCh (перезапуск AP), как в deauth.
+#define BEACON_MAX 128
+static uint8_t s_beacon[BEACON_MAX];
+static int s_beaconLen = 0;
+
+static void buildBeacon(const char* ssid, const uint8_t* bssid, bool wpa) {
+  memset(s_beacon, 0, sizeof s_beacon);
+  s_beacon[0] = 0x80; s_beacon[1] = 0x00;              // Beacon
+  memset(s_beacon + 4, 0xFF, 6);                        // addr1 broadcast
+  memcpy(s_beacon + 10, bssid, 6);                      // addr2 src = BSSID
+  memcpy(s_beacon + 16, bssid, 6);                      // addr3 = BSSID
+  s_beacon[32] = 0x64; s_beacon[33] = 0x00;             // interval 100 TU
+  s_beacon[34] = 0x11; s_beacon[35] = 0x04;             // caps: ESS+short slot+RSN
+  int i = 36;
+  uint8_t sl = (uint8_t)strlen(ssid); if (sl > 32) sl = 32;
+  s_beacon[i++] = 0x00; s_beacon[i++] = sl;
+  memcpy(s_beacon + i, ssid, sl); i += sl;
+  s_beacon[i++] = 0x01; s_beacon[i++] = 8;              // supported rates
+  static const uint8_t rates[8] = { 0x82,0x84,0x8b,0x96,0x0c,0x12,0x18,0x24 };
+  memcpy(s_beacon + i, rates, 8); i += 8;
+  if (wpa) { // RSN IE: WPA2-PSK/CCMP — beacon выглядит как реальный WPA2 AP
+    static const uint8_t rsn[22] = { 0x30,20, 0x01,0x00,
+      0x00,0x0F,0xAC,0x04, 0x01,0x00, 0x00,0x0F,0xAC,0x04,
+      0x01,0x00, 0x00,0x0F,0xAC,0x02, 0x00,0x00 };
+    memcpy(s_beacon + i, rsn, 22); i += 22;
+  }
+  s_beaconLen = i;
+}
+
+static const char* const SPAM_SSIDS[] = {
+  "Free Wi-Fi", "PrettyFBI Van 12", "iPhone 15", "TP-Link_5G", "Xfinity WiFi",
+  "FBI Surveillance Van", "Starlink", "Guest Network", "SpamBeacon", "TellMyWiFiLoveMe",
+};
+
+static void beaconSpamCore(int mode) { // 0 = случайные SSID, 1 = клон из scan-списка
+  gfxHeader(mode ? "BEACON SPAM LIST" : "BEACON SPAM RANDOM");
+  if (!wfOk) { gfxNote("wifi fail"); return; }
+  int n = 0;
+  if (mode == 1) {
+    gfxNote("scan...");
+    n = wfScanList(true);
+    gfxRow(n > 0, "scan n=%d", n);
+    if (n <= 0) return;
+  }
+  int sn = (int)(sizeof(SPAM_SSIDS) / sizeof(SPAM_SSIDS[0]));
+  gfxNote("key=stop");
+  wfBeginBusy();
+  long sent = 0;
+  int i = 0;
+  uint8_t bssid[6];
+  while (wfBusy && !wfStopRequested()) {
+    const char* ssid; int ch;
+    if (mode == 1) {
+      ApInfo& a = s_aps[i % n];
+      ssid = a.ssid; ch = a.ch;
+      memcpy(bssid, a.bssid, 6);
+    } else {
+      ssid = SPAM_SSIDS[i % sn];
+      ch = i % 11 + 1;
+      for (int k = 0; k < 6; k++) bssid[k] = (uint8_t)((i * 53 + k * 197 + 13) & 0xFE);
+      bssid[0] |= 0x02; // locally administered, unicast
+    }
+    wfApOnCh(ch);
+    buildBeacon(ssid, bssid, true);
+    for (int k = 0; k < 8 && wfBusy && !wfStopRequested(); k++) {
+      esp_wifi_80211_tx(WIFI_IF_AP, s_beacon, s_beaconLen, false);
+      sent++;
+      delay(2);
+    }
+    wfSpamPrintf("#%d '%.10s' c%d s=%ld", i, ssid, ch, sent);
+    i++;
+  }
+  WiFi.softAPdisconnect(true);
+  wfEndBusy();
+  logf("[beacon] mode=%d sent=%ld", mode, sent);
+}
+static void wfBeaconSpamRandom() { beaconSpamCore(0); }
+static void wfBeaconSpamList()   { beaconSpamCore(1); }
+
+// AP Clone: beacon от имени выбранной точки (её BSSID/SSID/канал).
+static void wfApClone() {
+  gfxHeader("AP CLONE");
+  gfxNote("scan...");
+  wfScanList(true);
+  int idx = wfApListUi("AP CLONE", "turn=sel click=run long=back", false);
+  if (idx < 0) return;
+  ApInfo& a = s_aps[idx];
+  gfxHeader("AP CLONE");
+  gfxRow(true, "%-15s c%02d", a.ssid, a.ch);
+  gfxNote("key=stop");
+  wfApOnCh(a.ch);
+  buildBeacon(a.ssid, a.bssid, true);
+  wfBeginBusy();
+  long sent = 0;
+  while (wfBusy && !wfStopRequested()) {
+    for (int k = 0; k < 16 && wfBusy && !wfStopRequested(); k++) {
+      esp_wifi_80211_tx(WIFI_IF_AP, s_beacon, s_beaconLen, false);
+      sent++;
+      delay(2);
+    }
+    wfSpamPrintf("clone sent=%ld", sent);
+  }
+  WiFi.softAPdisconnect(true);
+  wfEndBusy();
+  logf("[clone] '%s' sent=%ld", a.ssid, sent);
+}
+
 // ---------- 5. Сниффер EAPOL (4-way handshake) → SD ----------
 // Кадры EAPOL пишутся в /handshakes/<SSID>_<bssid>.pcap. SSID берётся из
 // кэша wfScanList() ДО включения promisc: скан внутри promisc невозможен

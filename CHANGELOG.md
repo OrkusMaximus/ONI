@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.0] - 2026-12-17
+### Добавлено
+- BEACON SPAM RANDOM: рассылка beacon-кадров (fc 0x80, теги SSID/rates/RSN WPA2) со случайными SSID/BSSID по каналам 1–11.
+- BEACON SPAM LIST: beacon-спам из имён, собранных сканом (роль по списку обнаруженных AP).
+- AP CLONE: выбор точки из scan-списка энкодером, beacon от её имени (её SSID/BSSID/канал).
+
+### Исправлено
+- Инъекция beacon/deauth на WIFI_IF_AP идёт с en_sys_ctrl=false — addr2 не подменяется ядром, поддельный BSSID сохраняется (урок ESP32Marauder: на AP-интерфейсе системный контроль переписывает src-MAC).
+
 ## [0.6.0] - 2026-12-17
 ### Добавлено
 - Sniffer-ядро (один promisc-тракт, фильтр по подтипам 802.11): PKT MONITOR (счётчик пакетов/сек), CHAN ANALYZER (загрузка каналов 1–11 за 10 с, гистограмма), PROBE SNIFF (probe request: SSID+RSSI в serial), DEAUTH SNIFF (детект deauth/disassoc — наблюдение за атаками), RAW CAP->SD (полный дамп в /wifi/captures/raw_NNN.pcap).
