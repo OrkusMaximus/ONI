@@ -47,7 +47,7 @@ static void rfRecord() {
         memcpy((void*)s_rfLast, buf, n > 64 ? 64 : n);
         s_rfLastLen = n > 64 ? 64 : n;
         tft.setTextFont(1); tft.setTextColor(TFT_YELLOW);
-        tft.setCursor(0, 57);
+        tft.setCursor(0, 64);
         tft.printf("pkts=%d len=%d saved", pkts, n);
       }
     }
@@ -76,12 +76,38 @@ static void rfRecord() {
   gfxNote("STOP: captures on /rf/captures");
 }
 
-// ---------- 2. Воспроизведение последней записи ----------
+// ---------- 2. Воспроизведение: RAM-буфер (последняя запись) или SD-файл ----------
+static int rfLoadFile(int idx) { // загрузить cap_NNN.raw в s_rfLast; 0 = нет файла
+  char path[64];
+  snprintf(path, sizeof path, "/rf/captures/cap_%03d.raw", idx);
+  if (!sdBeginWork()) return 0;
+  File f = SD.open(path, FILE_READ);
+  int n = 0;
+  if (f) {
+    uint8_t hdr[8];
+    if (f.readBytes((char*)hdr, 8) == 8) {
+      uint16_t ln;
+      memcpy(&ln, hdr + 4, 2);
+      if (ln > 0 && ln <= 64) n = f.read(s_rfLast, ln);
+    }
+    f.close();
+  }
+  sdEndWork();
+  if (n > 0) s_rfLastLen = n;
+  return n;
+}
+
 static void rfPlayback() {
   gfxHeader("RF PLAYBACK");
   if (!ccReady()) { gfxNote("CC1101 FAIL"); return; }
   if (!busTake('C')) { gfxNote("bus busy"); return; }
-  gfxNote("key=stop after 1 burst");
+  if (s_rfLastLen == 0) {
+    int c = sdReady() ? rfCapCount() : 0;
+    gfxNote(c > 0 ? "loading last cap" : "no cap in RAM/SD");
+    if (c > 0 && rfLoadFile((c - 1) % 1000) == 0) { busGive('C'); return; }
+  }
+  if (s_rfLastLen == 0) { gfxNote("nothing to play"); busGive('C'); return; }
+  gfxNote("key=stop after burst");
   ELECHOUSE_cc1101.setModulation(2);
   ELECHOUSE_cc1101.setMHZ(RF_MHZ);
   ELECHOUSE_cc1101.SetTx();
@@ -90,13 +116,12 @@ static void rfPlayback() {
     ELECHOUSE_cc1101.SendData(s_rfLast, s_rfLastLen, 10);
     reps++;
     tft.setTextFont(1); tft.setTextColor(TFT_YELLOW);
-    tft.setCursor(0, 57);
+    tft.setCursor(0, 64);
     tft.printf("sent %d/%d len=%d", reps, 8, s_rfLastLen);
     if (wfStopRequested()) break;
   }
   ELECHOUSE_cc1101.SpiStrobe(0x39);
   busGive('C');
-  gfxNote("done (RAM capture; SD load next rev)");
 }
 
 // ---------- 3. Перебор популярных сигналов ----------
@@ -118,7 +143,7 @@ static void rfSweep() {
     for (int k = 0; k < 4; k++) ELECHOUSE_cc1101.SendData(pat, 8, 5);
     ELECHOUSE_cc1101.SpiStrobe(0x39);
     tft.setTextFont(1); tft.setTextColor(TFT_YELLOW);
-    tft.setCursor(0, 57);
+    tft.setCursor(0, 64);
     tft.printf("ch=%d tx4", ch);
     delay(50);
   }

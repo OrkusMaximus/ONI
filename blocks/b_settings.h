@@ -41,3 +41,107 @@ static void stAbout() {
   gfxNote("menu: turn=sel click=run");
   gfxNote("long=back");
 }
+
+// Файловый браузер SD: обход каталогов, размеры, предпросмотр текстовых.
+// Каталог: список (5 строк), клик=в каталог/файл, long=вверх/выход.
+// Файл: первые строки, клик/long=назад.
+#define FB_MAX 24
+static char s_fbName[FB_MAX][17];
+static bool s_fbDir[FB_MAX];
+static uint32_t s_fbSize[FB_MAX];
+
+static int fbReadDir(const char* path) {
+  int n = 0;
+  File d = SD.open(path);
+  if (!d) return 0;
+  File f;
+  while ((f = d.openNextFile())) {
+    if (n < FB_MAX) {
+      const char* nm = f.name();
+      const char* base = strrchr(nm, '/');
+      snprintf(s_fbName[n], 17, "%s", base ? base + 1 : nm);
+      s_fbDir[n] = f.isDirectory();
+      s_fbSize[n] = f.isDirectory() ? 0 : f.size();
+      n++;
+    }
+    f.close();
+  }
+  d.close();
+  for (int i = 0; i < n - 1; i++) // сортировка выбором: каталоги, затем по имени
+    for (int j = i + 1; j < n; j++) {
+      bool sw = (s_fbDir[j] && !s_fbDir[i]) ||
+                (s_fbDir[j] == s_fbDir[i] && strcmp(s_fbName[j], s_fbName[i]) < 0);
+      if (sw) {
+        char tn[17]; bool td = s_fbDir[i]; uint32_t ts = s_fbSize[i];
+        strcpy(tn, s_fbName[i]); strcpy(s_fbName[i], s_fbName[j]); strcpy(s_fbName[j], tn);
+        s_fbDir[i] = s_fbDir[j]; s_fbDir[j] = td;
+        s_fbSize[i] = s_fbSize[j]; s_fbSize[j] = ts;
+      }
+    }
+  return n;
+}
+
+static void fbShowFile(const char* path) {
+  gfxHeader("FILE");
+  File f = SD.open(path, FILE_READ);
+  if (!f) { gfxNote("open FAIL"); return; }
+  gfxNote(path);
+  int y = 0;
+  while (f.available() && y < 5) {
+    String ln = f.readStringUntil('\n');
+    tft.setTextFont(1); tft.setTextColor(TFT_WHITE);
+    tft.setCursor(0, gfxY + y * 10);
+    tft.print(ln.substring(0, 26).c_str());
+    y++;
+  }
+  f.close();
+  while (enc.poll() == 0) delay(20); // клик/long = выход
+}
+
+static void stFileBrowser() {
+  char path[64] = "/";
+  for (;;) {
+    int n = fbReadDir(path);
+    int sel = 0;
+    int act = 0; // 0 = нет, 1 = открыть sel, 2 = вверх
+    while (!act) {
+      gfxHeader("SD FILES");
+      gfxNote(path);
+      if (n == 0) gfxNote("(empty)");
+      int first = 0;
+      if (n > 4) {
+        first = sel - 2;
+        if (first < 0) first = 0;
+        if (first > n - 4) first = n - 4;
+      }
+      for (int i = first; i < first + 4 && i < n; i++) {
+        tft.setTextFont(1);
+        tft.setTextColor(i == sel ? TFT_YELLOW : TFT_WHITE);
+        tft.setCursor(0, gfxY);
+        if (s_fbDir[i]) tft.printf("> %-15s/", s_fbName[i]);
+        else tft.printf("  %-15s %5lu", s_fbName[i], (unsigned long)s_fbSize[i]);
+        gfxY += 10;
+      }
+      gfxNote("clk=open long=up");
+      int d = enc.ticks();
+      int ev = enc.poll();
+      if (n > 0 && d) sel = ((sel + d) % n + n) % n;
+      if (ev == 2) act = 2;
+      else if (ev == 1 && n > 0) act = 1;
+      else if (ev == 1) act = 2; // клик по пустому каталогу = вверх
+      delay(20);
+    }
+    if (act == 1) {
+      char np[80];
+      if (strcmp(path, "/") == 0) snprintf(np, sizeof np, "/%s", s_fbName[sel]);
+      else snprintf(np, sizeof np, "%s/%s", path, s_fbName[sel]);
+      if (s_fbDir[sel]) { snprintf(path, sizeof path, "%s", np); continue; }
+      fbShowFile(np);
+      continue;
+    }
+    // act == 2: вверх по пути; на корне = выход
+    char* sl = strrchr(path, '/');
+    if (!sl || sl == path) return;
+    *sl = 0;
+  }
+}

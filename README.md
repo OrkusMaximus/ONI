@@ -2,10 +2,17 @@
 
 ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 
+## Features
+- WIFI: AP scan list on screen, deauth spam (AP rotation), deauth target (pick by encoder), evil portal (AP + DNS + captive redirect, logins to SD), EAPOL handshake sniffer to `/handshakes/<SSID>_<bssid>.pcap`.
+- RF (CC1101): packet record to `/rf/captures/cap_NNN.raw`, playback (RAM buffer or last SD capture), channel sweep.
+- SETTINGS: system info, SD file browser (dirs, sizes, text preview), selftest all.
+- UI: two-level carousel menu (WIFI / BLE / RF / SETTINGS), encoder navigation, click = run, long-press = back/stop.
+
 ## Architecture
 - Kernel (`ONI.ino`, `core.cpp`): screens, carousel menu, radio/bus arbitration, L10N seam `T(en,ru)`.
 - Blocks (`blocks/b_*.h`): self-contained units (state, init, selftest, verdict).
-  Encoder, GFX, Wi-Fi, SD, nRF24, CC1101.
+  Encoder, GFX, Wi-Fi, SD, nRF24, CC1101, bus arbiter, settings.
+- Radio changes happen only inside the Wi-Fi block; HSPI users take/release the bus via the arbiter.
 
 ## Hardware
 - ESP32-WROOM-32, 4MB flash, PartitionScheme=huge_app

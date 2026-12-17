@@ -11,8 +11,10 @@
  *   HSPI:     SCK14 MISO27 MOSI13; CC1101 CSN21 GDO0-4 GDO2-35; SD CS26
  *   EC11:     S1=25 S2=33 KEY=32 (фактический монтаж)
  *
- * v0.4.1: двухуровневое меню WIFI/BLE/RF/SETTINGS; deauth-спам, evil portal,
- * EAPOL-сниффер -> SD (/handshakes/<SSID>_<bssid>.pcap), RF record/play/sweep.
+ * v0.5.0: двухуровневое меню WIFI/BLE/RF/SETTINGS; SCAN-список AP на экране,
+ * deauth-спам по ротору (AP стартует на канале цели), DEAUTH TARGET (выбор
+ * цели энкодером), evil portal (AP+DNS+web), EAPOL-сниффер -> SD
+ * (/handshakes/<SSID>_<bssid>.pcap), RF record/play/sweep, FILE BROWSER.
  * Канон сборки: --fqbn esp32:esp32:esp32:PartitionScheme=huge_app
  */
 #include <Arduino.h>
@@ -31,7 +33,8 @@
 #endif
 #include "blocks/b_settings.h"
 
-#define FWVER "ONI kernel v0.4.1"
+#define FWVER "ONI kernel v0.5.0"
+#define ONI_DIAG 0   // 1 = серийный дамп пинов/heap каждую секунду (отладка)
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
 static Screen scr = SCR_MENU_MAIN;
@@ -43,7 +46,9 @@ struct MenuItem {
 
 // Разделы верхнего уровня
 static MenuItem M_WIFI[] = {
+  { "SCAN",         wfScanView },
   { "DEAUTH SPAM",  wfDeauthSpam },
+  { "DEAUTH TARGET",wfDeauthTarget },
   { "EVIL PORTAL",  wfEvilPortal },
   { "SNIFF HS->SD", wfHandshakeSniff },
   { "WIFI TEST",    wfSelftest },
@@ -59,6 +64,7 @@ static MenuItem M_RF[] = {
 };
 static MenuItem M_SET[] = {
   { "SYSTEM INFO",  stSystemInfo },
+  { "FILE BROWSER", stFileBrowser },
   { "SELFTEST ALL", nullptr }, // спец: runAll
   { "ABOUT",        stAbout },
 };
@@ -183,6 +189,8 @@ void setup() {
   drawMain();
 }
 
+// Диагностика пинов: только под ONI_DIAG=1 (в проде спамит serial каждую секунду)
+#if ONI_DIAG
 static void loopDiag() {
   static uint32_t at = 0;
   if (millis() - at < 1000) return;
@@ -190,9 +198,12 @@ static void loopDiag() {
   logf("[pins] CLK=%d DT=%d SW=%d heap=%u", digitalRead(ENC_CLK), digitalRead(ENC_DT),
        digitalRead(ENC_SW), ESP.getFreeHeap());
 }
+#endif
 
 void loop() {
+#if ONI_DIAG
   loopDiag();
+#endif
   int d = enc.ticks();
   int ev = enc.poll();
 
