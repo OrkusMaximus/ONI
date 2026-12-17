@@ -33,7 +33,7 @@
 #endif
 #include "blocks/b_settings.h"
 
-#define FWVER "ONI kernel v0.5.0"
+#define FWVER "ONI kernel v0.6.0"
 #define ONI_DIAG 0   // 1 = серийный дамп пинов/heap каждую секунду (отладка)
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -47,6 +47,11 @@ struct MenuItem {
 // Разделы верхнего уровня
 static MenuItem M_WIFI[] = {
   { "SCAN",         wfScanView },
+  { "PKT MONITOR",  wfPacketMonitor },
+  { "CHAN ANALYZER",wfChanAnalyzer },
+  { "PROBE SNIFF",  wfProbeSniff },
+  { "DEAUTH SNIFF", wfDeauthSniff },
+  { "RAW CAP->SD",  wfRawCapture },
   { "DEAUTH SPAM",  wfDeauthSpam },
   { "DEAUTH TARGET",wfDeauthTarget },
   { "EVIL PORTAL",  wfEvilPortal },
@@ -140,8 +145,8 @@ static void drawMain() {
 
 static void drawSub() {
   Section& s = SECS[sec];
-  static const char* ls[8];
-  int n = s.n > 8 ? 8 : s.n;
+  static const char* ls[24]; // запас: разделы не длиннее 16 пунктов
+  int n = s.n;
   for (int i = 0; i < n; i++) ls[i] = s.items[i].label;
   char title[24]; snprintf(title, sizeof title, "%s", s.name);
   drawList(title, ls, n, s.sel, T("clk=run turn=sel LONG=back", "clk=run turn=sel LONG=nazad"));

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0] - 2026-12-17
+### Добавлено
+- Sniffer-ядро (один promisc-тракт, фильтр по подтипам 802.11): PKT MONITOR (счётчик пакетов/сек), CHAN ANALYZER (загрузка каналов 1–11 за 10 с, гистограмма), PROBE SNIFF (probe request: SSID+RSSI в serial), DEAUTH SNIFF (детект deauth/disassoc — наблюдение за атаками), RAW CAP->SD (полный дамп в /wifi/captures/raw_NNN.pcap).
+- Каталоги SD: /wifi/captures.
+
+### Исправлено
+- PCAP-заголовки: LINKTYPE 127 (протоприентированный, Wireshark режет) → LINKTYPE_IEEE802_11 (105), стандарт для esp_wifi promisc; pcap читаются в Wireshark/tcpdump как есть.
+- Подменю: жёсткий лимит 8 пунктов терял пункты 9+ (WIFI вырос до 11) — лимит снят, карусель прокручивает любой список.
+
 ## [0.5.0] - 2026-12-17
 ### Добавлено
 - SCAN: список обнаруженных AP на экране (SSID/канал/RSSI), прокрутка энкодером.

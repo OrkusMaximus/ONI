@@ -269,6 +269,184 @@ static void wfEvilPortal() {
   gfxNote("STOP: portal off");
 }
 
+// PCAP-слой: LINKTYPE_IEEE802_11 (105) — общий для EAPOL и Raw Capture
+static void hsWritePcapHeader(File& f) {
+  // LINKTYPE_IEEE802_11 (105): full 802.11 header — читается Wireshark/tcpdump
+  uint8_t gh[24] = { 0xd4,0xc3,0xb2,0xa1, 2,0,4,0, 0,0,0,0, 0,0,0,0, 0xff,0xff,0xff,0xff, 105,0,0,0 };
+  f.write(gh, 24);
+}
+static void hsWritePcapRec(File& f, uint32_t ms, const uint8_t* d, uint16_t n) {
+  uint8_t rh[16];
+  uint32_t sec = ms / 1000, usec = (ms % 1000) * 1000;
+  memcpy(rh, &sec, 4); memcpy(rh + 4, &usec, 4);
+  memcpy(rh + 8, &n, 4); memcpy(rh + 12, &n, 4);
+  f.write(rh, 16);
+  f.write(d, n);
+}
+
+// ---------- 6. Sniffer-ядро: Packet Monitor / Channel Analyzer / Probe /
+// Deauth Sniff / Raw Capture→SD. Один promisc-тракт, фильтр по маске подтипов.
+// Типы кадров 802.11: fc=Ftype<<2|Fsubtype<<4. Mgmt=0x00: Beacon=0x80,
+// ProbeReq=0x40, ProbeResp=0x50, Deauth=0xC0, Disassoc=0xA0, Auth=0xB0,
+// AssocReq=0x00, AssocResp=0x10. Data=0x08 (EAPOL — функция 5).
+#define SNIF_Q_LEN 24
+#define SNIF_MAXLEN 256
+struct SnifPkt { uint16_t len; uint32_t ms; uint8_t ch; int8_t rssi; uint8_t data[SNIF_MAXLEN]; };
+static volatile SnifPkt s_snQ[SNIF_Q_LEN];
+static volatile uint8_t s_snW = 0, s_snR = 0;
+static volatile uint8_t s_snMask[32]; // bitmap fc&0xFF (256 подтипов)
+static void snifMask(int cnt, ...) {  // список подтипов fc&0xFF; 0 = все
+  memset((void*)s_snMask, cnt ? 0 : 0xFF, 32);
+  va_list ap; va_start(ap, cnt);
+  for (int i = 0; i < cnt; i++) { uint8_t b = va_arg(ap, int); s_snMask[b >> 3] |= 1 << (b & 7); }
+  va_end(ap);
+}
+static volatile uint32_t s_snPkts = 0;
+static volatile uint16_t s_snChUtil[14]; // пакеты на канал (анализатор)
+
+static void IRAM_ATTR snifRxCb(void* buf, wifi_promiscuous_pkt_type_t type) {
+  if (type != WIFI_PKT_MGMT && type != WIFI_PKT_DATA) return;
+  wifi_promiscuous_pkt_t* p = (wifi_promiscuous_pkt_t*)buf;
+  int len = p->rx_ctrl.sig_len;
+  if (len < 4) return;
+  uint8_t fc = p->payload[0];
+  if (!(s_snMask[fc >> 3] & (1 << (fc & 7)))) return;
+  uint8_t w = (s_snW + 1) % SNIF_Q_LEN;
+  if (w == s_snR) return; // переполнение: дропаем, не блокируем радио
+  uint16_t n = len > SNIF_MAXLEN ? SNIF_MAXLEN : len;
+  memcpy((void*)s_snQ[s_snW].data, p->payload, n);
+  s_snQ[s_snW].len = n;
+  s_snQ[s_snW].ms = millis();
+  s_snQ[s_snW].ch = p->rx_ctrl.channel;
+  s_snQ[s_snW].rssi = p->rx_ctrl.rssi;
+  s_snPkts++;
+  if (p->rx_ctrl.channel >= 1 && p->rx_ctrl.channel <= 13)
+    s_snChUtil[p->rx_ctrl.channel - 1]++;
+  s_snW = w;
+}
+
+// Общая рамка сниффера: включение/хоп ch1-11/разбор очереди/стоп.
+// onPkt: разбор пакета (NULL = только счётчик). hopMs: смена канала.
+static void snifRun(const char* title, uint32_t hopMs,
+                    void (*onPkt)(const SnifPkt&), const char* sdPath) {
+  gfxHeader(title);
+  File rf;
+  if (sdPath) {
+    if (!sdBeginWork()) { gfxNote("SD mount FAIL"); return; }
+    rf = SD.open(sdPath, FILE_APPEND);
+    if (!rf) { sdEndWork(); gfxNote("open FAIL"); return; }
+    if (rf.size() == 0) hsWritePcapHeader(rf);
+  }
+  gfxNote("hop ch1-11 key=stop");
+  s_snW = s_snR = 0; s_snPkts = 0;
+  memset((void*)s_snChUtil, 0, sizeof s_snChUtil);
+  esp_wifi_set_promiscuous_rx_cb(snifRxCb);
+  esp_wifi_set_promiscuous(true);
+  wfBeginBusy();
+  uint8_t ch = 1;
+  uint32_t chAt = 0, rateAt = 0;
+  uint32_t ratePkts = 0;
+  while (wfBusy && !wfStopRequested()) {
+    if (millis() - chAt >= hopMs) {
+      esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
+      ch = ch % 11 + 1;
+      chAt = millis();
+    }
+    while (s_snR != s_snW) {
+      SnifPkt pk;
+      memcpy(&pk, (const void*)&s_snQ[s_snR], sizeof pk);
+      s_snR = (s_snR + 1) % SNIF_Q_LEN;
+      if (onPkt) onPkt(pk);
+      if (rf) { hsWritePcapRec(rf, pk.ms, pk.data, pk.len); }
+    }
+    if (rf) rf.flush();
+    if (millis() - rateAt >= 1000) {
+      ratePkts = s_snPkts - ratePkts;
+      rateAt = millis();
+      wfSpamPrintf("p=%lu p/s=%u c%02d", s_snPkts, ratePkts, ch);
+    }
+    delay(2);
+  }
+  esp_wifi_set_promiscuous(false);
+  if (rf) { rf.close(); sdEndWork(); }
+  wfEndBusy();
+  logf("[snif] %s pkts=%lu", title, s_snPkts);
+}
+
+// Разборчики (пишут строки в строку статуса; экран 80x160 = 12 строк font1)
+static void probeCb(const SnifPkt& pk) {
+  // Probe Request: [24..]=tagged params, tag 0 (SSID)
+  if (pk.len < 27) return;
+  for (int i = 24; i + 2 <= pk.len;) {
+    uint8_t tid = pk.data[i], tlen = pk.data[i + 1];
+    if (tid == 0 && tlen > 0 && i + 2 + tlen <= pk.len) {
+      char ssid[34]; int n = tlen > 32 ? 32 : tlen;
+      memcpy(ssid, pk.data + i + 2, n); ssid[n] = 0;
+      logf("[probe] '%s' rssi=%d", ssid, pk.rssi);
+      return;
+    }
+    i += 2 + tlen;
+  }
+}
+static void deauthCb(const SnifPkt& pk) {
+  if (pk.len < 26) return;
+  logf("[deauth!] " "%02X:%02X:%02X:%02X:%02X:%02X rssi=%d",
+       pk.data[10], pk.data[11], pk.data[12], pk.data[13], pk.data[14], pk.data[15], pk.rssi);
+}
+
+static void wfPacketMonitor() { snifMask(0); snifRun("PKT MONITOR", 100, nullptr, nullptr); }
+static void wfProbeSniff()     { snifMask(1, 0x40); snifRun("PROBE SNIFF", 150, probeCb, nullptr); }
+static void wfDeauthSniff()    { snifMask(2, 0xC0, 0xA0); snifRun("DEAUTH SNIFF", 150, deauthCb, nullptr); }
+static void wfRawCapture() {
+  char path[64];
+  int i = 0;
+  if (sdBeginWork()) {
+    while (i < 999) { snprintf(path, sizeof path, "/wifi/captures/raw_%03d.pcap", i);
+      if (!SD.exists(path)) break; i++; }
+    sdEndWork();
+  } else { gfxHeader("RAW CAPTURE"); gfxNote("SD mount FAIL"); return; }
+  snifMask(0); snifRun("RAW CAPTURE", 60, nullptr, path);
+}
+
+// Channel Analyzer: счётчики по каналам за 10 с, гистограмма 13 каналов.
+static void wfChanAnalyzer() {
+  gfxHeader("CHAN ANALYZER");
+  gfxNote("10s count ch1-11 key=stop");
+  snifMask(0);
+  s_snW = s_snR = 0; s_snPkts = 0;
+  memset((void*)s_snChUtil, 0, sizeof s_snChUtil);
+  esp_wifi_set_promiscuous_rx_cb(snifRxCb);
+  esp_wifi_set_promiscuous(true);
+  wfBeginBusy();
+  uint8_t ch = 1;
+  uint32_t chAt = 0, t0 = millis();
+  while (wfBusy && !wfStopRequested() && millis() - t0 < 10000) {
+    if (millis() - chAt >= 700) {
+      esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
+      ch = ch % 11 + 1;
+      chAt = millis();
+    }
+    while (s_snR != s_snW) { s_snR = (s_snR + 1) % SNIF_Q_LEN; } // только счётчики
+    wfSpamPrintf("t=%lus pkts=%lu", (millis() - t0) / 1000, s_snPkts);
+    delay(2);
+  }
+  esp_wifi_set_promiscuous(false);
+  wfEndBusy();
+  uint16_t mx = 1;
+  for (int i = 0; i < 11; i++) if (s_snChUtil[i] > mx) mx = s_snChUtil[i];
+  for (int i = 0; i < 11; i++) {
+    int w = (int)((uint32_t)s_snChUtil[i] * 20 / mx); // бар 20 символов
+    tft.setTextFont(1); tft.setTextColor(TFT_CYAN);
+    tft.setCursor(0, gfxY);
+    tft.printf("%2d %4u ", i + 1, s_snChUtil[i]);
+    tft.setTextColor(TFT_YELLOW);
+    for (int k = 0; k < w; k++) tft.print('#');
+    gfxY += 10;
+  }
+  logf("[chanutil] %u", s_snPkts);
+  for (int i = 0; i < 11; i++) logf("  ch%-2d %u", i + 1, s_snChUtil[i]);
+}
+
 // ---------- 5. Сниффер EAPOL (4-way handshake) → SD ----------
 // Кадры EAPOL пишутся в /handshakes/<SSID>_<bssid>.pcap. SSID берётся из
 // кэша wfScanList() ДО включения promisc: скан внутри promisc невозможен
@@ -306,18 +484,6 @@ static void IRAM_ATTR hsRxCb(void* buf, wifi_promiscuous_pkt_type_t type) {
   }
 }
 
-static void hsWritePcapHeader(File& f) {
-  uint8_t gh[24] = { 0xd4,0xc3,0xb2,0xa1, 2,0,4,0, 0,0,0,0, 0,0,0,0, 0xff,0xff,0xff,0xff, 127,0,0,0 };
-  f.write(gh, 24);
-}
-static void hsWritePcapRec(File& f, uint32_t ms, const uint8_t* d, uint16_t n) {
-  uint8_t rh[16];
-  uint32_t sec = ms / 1000, usec = (ms % 1000) * 1000;
-  memcpy(rh, &sec, 4); memcpy(rh + 4, &usec, 4);
-  memcpy(rh + 8, &n, 4); memcpy(rh + 12, &n, 4);
-  f.write(rh, 16);
-  f.write(d, n);
-}
 static int hsFindOrCreate(const uint8_t* bssid) {
   for (int i = 0; i < s_hsCount; i++)
     if (memcmp(s_hsBssid[i], bssid, 6) == 0) return i;

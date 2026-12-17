@@ -13,6 +13,8 @@ static bool sdReady() { return sdOk; }
 
 static void sdMkdirs() {
   if (!SD.exists("/handshakes")) SD.mkdir("/handshakes");
+  if (!SD.exists("/wifi")) SD.mkdir("/wifi");
+  if (!SD.exists("/wifi/captures")) SD.mkdir("/wifi/captures");
   if (!SD.exists("/rf")) SD.mkdir("/rf");
   if (!SD.exists("/rf/captures")) SD.mkdir("/rf/captures");
   if (!SD.exists("/logs")) SD.mkdir("/logs");
