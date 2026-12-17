@@ -9,6 +9,7 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 - `PKT MONITOR` — широкополосный монитор трафика в promisc-mode: счётчик всех кадров, скорость в кадрах/с, хоп по каналам 1–13.
 - `CHAN ANALYZER` — 10-секундный замер загрузки каналов 1–13, гистограмма в двух колонках (масштаб от максимума).
 - `PROBE SNIFF` — перехват Probe Request, имена ищущих сетей в serial-лог (tag 0 из tagged-параметров кадра).
+- `KARMA AP` — ответ на Probe Request с тем же SSID, который ищет станция (probe response: addr1 = станция, TSF ненулевой, caps ESS/open); счётчики `resp` / `probes` / канал. Ассоциации не принимает — платформа (ESP-IDF AP) принимает их только со своим SSID.
 - `DEAUTH SNIFF` — детект кадров Deauth/Disassociation (по маске подтипов), счётчик атак в эфире, таблица пар attacker->target и журнал `/logs/deauth.log`.
 - `RAW CAP->SD` — слепой дамп всех кадров в pcap на SD: `/wifi/captures/raw_NNN.pcap` (LINKTYPE_IEEE802_11 = 105, читается Wireshark).
 - `DEAUTH SPAM` — широковещательный deauth по списку AP с ротацией, счётчик отправленных кадров.

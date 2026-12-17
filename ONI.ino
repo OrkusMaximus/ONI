@@ -37,7 +37,7 @@
 #endif
 #include "blocks/b_settings.h"
 
-#define FWVER "ONI kernel v0.10.2"
+#define FWVER "ONI kernel v0.11.1"
 #define ONI_DIAG 0   // 1 = серийный дамп пинов/heap каждую секунду (отладка)
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -58,6 +58,7 @@ static MenuItem M_WIFI[] = {
   { "PKT MONITOR",  wfPacketMonitor,   IC_PKT },
   { "CHAN ANALYZER",wfChanAnalyzer,    IC_BARS },
   { "PROBE SNIFF",  wfProbeSniff,      IC_RADAR },
+  { "KARMA AP",     wfKarma,           IC_PORTAL },
   { "DEAUTH SNIFF", wfDeauthSniff,     IC_SHIELD },
   { "RAW CAP->SD",  wfRawCapture,      IC_FILE },
   { "DEAUTH SPAM",  wfDeauthSpam,      IC_BOMB },
