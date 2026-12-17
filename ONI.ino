@@ -149,7 +149,8 @@ static void drawMain() {
   static const uint8_t* icons[SEC_N];
   static const char* ls[SEC_N];
   for (int i = 0; i < SEC_N; i++) { icons[i] = SECS[i].icon; ls[i] = SECS[i].name; }
-  drawCard(FWVER, icons, ls, SEC_N, sec, T("clk=open", "clk=otkrit"));
+  // Подсказка называет КАЖДЫЙ жест: клик=открыть раздел, long=полный самотест.
+  drawCard(FWVER, icons, ls, SEC_N, sec, "click=open  long=test");
 }
 
 static void drawSub() {
@@ -158,7 +159,7 @@ static void drawSub() {
   static const char* ls[24]; // запас: разделы не длиннее 16 пунктов
   int n = s.n;
   for (int i = 0; i < n; i++) { icons[i] = s.items[i].icon; ls[i] = s.items[i].label; }
-  drawCard(s.name, icons, ls, n, s.sel, T("clk=run LONG=back", "clk=run LONG=nazad"));
+  drawCard(s.name, icons, ls, n, s.sel, "click=run  long=back");
 }
 
 static void enterSection() { scr = SCR_MENU_SUB; drawSub(); }
