@@ -408,7 +408,15 @@ static void snifRun(const char* title, uint32_t hopMs,
     if (!rf) { sdEndWork(); gfxNote("open FAIL"); return; }
     if (rf.size() == 0) hsWritePcapHeader(rf);
   }
-  gfxNote("hop ch1-13 long=stop");
+  // Фиксированные зоны (рябь лечится зонами, а не частотой перерисовки):
+  // 0..16 заголовок | 24..56 КРУПНЫЙ счётчик пакетов (font2 x2) |
+  // 58..68 скорость/канал | 72..80 подсказка. Статус-полоса на этом экране
+  // не используется.
+  gfxRowAt(58, TFT_SILVER, "start...");
+  tft.setTextFont(1);
+  tft.setTextColor(TFT_SILVER);
+  tft.setCursor(0, 72);
+  tft.print("hop ch1-13 long=stop");
   s_snW = s_snR = 0; s_snPkts = 0;
   memset((void*)s_snChUtil, 0, sizeof s_snChUtil);
   esp_wifi_set_promiscuous_rx_cb(snifRxCb);
@@ -417,6 +425,7 @@ static void snifRun(const char* title, uint32_t hopMs,
   uint8_t ch = 1;
   uint32_t chAt = 0, rateAt = 0, flushAt = 0;
   uint32_t ratePkts = 0;
+  uint32_t shown = 0xFFFFFFFF;
   while (wfBusy && !wfStopRequested()) {
     if (millis() - chAt >= hopMs) {
       esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
@@ -437,7 +446,8 @@ static void snifRun(const char* title, uint32_t hopMs,
     if (millis() - rateAt >= 1000) {
       ratePkts = s_snPkts - ratePkts;
       rateAt = millis();
-      wfSpamPrintf("p=%lu p/s=%u c%02d", s_snPkts, ratePkts, ch);
+      if (s_snPkts != shown) { gfxBig(24, 2, TFT_YELLOW, "%lu", s_snPkts); shown = s_snPkts; }
+      gfxRowAt(58, TFT_SILVER, "%u p/s  ch%02d%s", ratePkts, ch, rf ? "  ->SD" : "");
     }
     delay(2);
   }

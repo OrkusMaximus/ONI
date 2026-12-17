@@ -78,6 +78,23 @@ static void gfxRowAt(int y, uint16_t color, const char* fmt, ...) {
   tft.setCursor(0, y);
   tft.print(b);
 }
+
+// Крупный центрированный счётчик: font2 × scale (16×32 при scale=2).
+// Полоса очищается целиком на всю ширину — остатки длинных значений не
+// накладываются. Только при смене значения (вызывать из троттл-блока).
+static void gfxBig(int y, uint8_t scale, uint16_t color, const char* fmt, ...) {
+  va_list ap; char b[24];
+  va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
+  tft.setFreeFont(nullptr);
+  tft.setTextFont(2);
+  tft.setTextSize(scale);
+  int w = tft.textWidth(b);
+  tft.fillRect(0, y, 160, 16 * scale, TFT_BLACK);
+  tft.setTextColor(color);
+  tft.setCursor(w > 160 ? 0 : (160 - w) / 2, y);
+  tft.print(b);
+  tft.setTextSize(1);
+}
 static void gfxRow(bool ok, const char* fmt, ...) {
   va_list ap; char b[64];
   va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
