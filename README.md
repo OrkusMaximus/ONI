@@ -15,6 +15,7 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 - `DEAUTH TARGET` — точечный deauth: выбор AP из скан-списка энкодером, удар по его BSSID на его канале.
 - `DEAUTH STA` — deauth по паре (AP, станция): выбор AP, 10 с сбор станций (кадры с `addr1 = AP` → адрес станции в `addr2`), выбор станции энкодером, удар с `addr1 = станция`.
 - `PMKID SNIFF` — пассивный сбор PMKID из EAPOL Key-Info (msg1), запись в `/handshakes/pmkid.22000` для `hashcat -m 22000`. vendor-элемент `DD 14 00-0F-AC-04` ищется самодетектом по кадру, без фиксированных смещений (устойчиво к QoS-заголовкам). Дедуп по паре (AP, STA), экранирование SSID по формату 22000. Ключевое: STA в строке = `addr1` кадра msg1, подстановка чужого MAC ломает хеш.
+- `PMKID VIEW` — просмотр собранных PMKID на экране: SSID, пара AP->STA, PMKID; счётчик в SYSTEM INFO.
 - `BEACON RANDOM` — рассылка beacon-кадров (fc 0x80, теги SSID/rates/RSN WPA2) со случайными SSID/BSSID по каналам 1–13.
 - `BEACON LIST` — beacon-спам из имён, собранных сканом.
 - `AP CLONE` — beacon от имени выбранной точки (её SSID/BSSID/канал).

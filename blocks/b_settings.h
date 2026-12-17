@@ -24,6 +24,10 @@ static void stSystemInfo() {
     if (d) { File f; while ((f = d.openNextFile())) { n++; f.close(); } d.close(); }
     gfxRow(true, "handshakes=%d", n);
     n = 0;
+    d = SD.open("/handshakes/pmkid.22000");
+    if (d) { int c; while ((c = d.read()) >= 0) if (c == '\n') n++; d.close(); }
+    gfxRow(true, "pmkid lines=%d", n);
+    n = 0;
     d = SD.open("/rf/captures");
     if (d) { File f; while ((f = d.openNextFile())) { n++; f.close(); } d.close(); }
     gfxRow(true, "rf captures=%d", n);

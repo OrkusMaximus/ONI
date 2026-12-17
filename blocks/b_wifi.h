@@ -783,6 +783,98 @@ static void wfPmkidSniff() {
   logf("[pmkid] stopped saved=%ld pk=%ld", saved, total);
 }
 
+// ---------- 6e. PMKID VIEW: просмотр /handshakes/pmkid.22000 на экране ----------
+// Формат строки: SSID*:<BSSID 12hex>:<STA 12hex>:<PMKID 32hex>. Разделитель
+// SSID — '*'; двоеточия внутри SSID экранированы (\x3a), поэтому первый '*'
+// однозначно граница.
+#define PMKV_MAX 12
+struct PmkEntry { char ssid[34]; char ap[18]; char sta[18]; char pmk[33]; };
+static PmkEntry s_pmkv[PMKV_MAX];
+static int s_pmkvN = 0;
+
+static int pmkvLoad() {
+  s_pmkvN = 0;
+  if (!sdBeginWork()) return -1;
+  File f = SD.open("/handshakes/pmkid.22000", FILE_READ);
+  if (!f) { sdEndWork(); return -1; }
+  char ln[200];
+  int li = 0, ch;
+  while ((ch = f.read()) >= 0) {
+    if (ch == '\n' || li == 199) {
+      ln[li] = 0;
+      if (li > 4 && s_pmkvN < PMKV_MAX) {
+        char* sep = strstr(ln, "*:");          // граница SSID
+        if (sep && sep - ln < 33 && strlen(sep) >= 12 + 1 + 12 + 1 + 8) {
+          PmkEntry& e = s_pmkv[s_pmkvN];
+          memcpy(e.ssid, ln, sep - ln); e.ssid[sep - ln] = 0;
+          char* p = sep + 2;
+          memcpy(e.ap, p, 12); e.ap[12] = 0; p += 13;
+          memcpy(e.sta, p, 12); e.sta[12] = 0; p += 13;
+          int k = 0;
+          while (p[k] && k < 32) k++;
+          memcpy(e.pmk, p, k); e.pmk[k] = 0;
+          s_pmkvN++;
+        }
+      }
+      li = 0;
+    } else if (li < 199) ln[li++] = (char)ch;
+  }
+  f.close();
+  sdEndWork();
+  return s_pmkvN;
+}
+
+static void wfPmkidView() {
+  gfxHeader("PMKID VIEW");
+  gfxNote("reading file...");
+  int n = pmkvLoad();
+  int sel = 0, drawn = -1;
+  for (;;) {
+    if (drawn != sel) {
+      gfxClearScreen();
+      tft.setTextFont(1);
+      tft.setTextColor(TFT_CYAN);
+      tft.setCursor(0, 0);
+      tft.printf("PMKID  %d/%d", n > 0 ? sel + 1 : 0, n < 0 ? 0 : n);
+      gfxIcon(IC_KEY, (160 - 32) / 2, 8, 2, TFT_CYAN);
+      if (n <= 0) {
+        tft.setTextColor(TFT_SILVER);
+        tft.setCursor(0, 44);
+        tft.print(n == 0 ? "file is empty" : "no pmkid.22000");
+      } else {
+        PmkEntry& e = s_pmkv[sel];
+        tft.setTextFont(2);
+        tft.setTextColor(TFT_YELLOW);
+        char ss[21]; snprintf(ss, sizeof ss, "%s", e.ssid);
+        int w = tft.textWidth(ss);
+        tft.setCursor(w > 160 ? 0 : (160 - w) / 2, 42);
+        tft.print(ss);
+        tft.setTextFont(1);
+        tft.setTextColor(TFT_WHITE);
+        char d[40];
+        snprintf(d, sizeof d, "%c%c:%c%c:%c%c..> %c%c:%c%c:%c%c..",
+                 e.ap[0], e.ap[1], e.ap[2], e.ap[3], e.ap[4], e.ap[5],
+                 e.sta[0], e.sta[1], e.sta[2], e.sta[3], e.sta[4], e.sta[5]);
+        tft.setCursor((160 - tft.textWidth(d)) / 2, 58);
+        tft.print(d);
+        char pk[22]; snprintf(pk, sizeof pk, "%.16s...", e.pmk);
+        tft.setCursor((160 - tft.textWidth(pk)) / 2, 66);
+        tft.print(pk);
+      }
+      tft.setTextFont(1);
+      tft.setTextColor(TFT_SILVER);
+      tft.setCursor(0, 72);
+      tft.print("click=exit  long=exit");
+      drawn = sel;
+    }
+    int d = enc.ticks();
+    int ev = enc.poll();
+    if (n > 0 && d) sel = ((sel + d) % n + n) % n;
+    if (ev) return;
+    delay(20);
+  }
+}
+
 // ---------- 7. Beacon Spam / AP Clone ----------
 // Beacon: fc 0x80 (mgmt/subtype 8). 24 B заголовок + 12 B fixed (timestamp,
 // interval, caps) + теги SSID/rates/RSN. Инъекция на WIFI_IF_AP с
