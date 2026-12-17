@@ -100,6 +100,7 @@ static void fbShowFile(const char* path) {
 
 static void stFileBrowser() {
   char path[64] = "/";
+  if (!sdBeginWork()) { gfxHeader("SD FILES"); gfxNote("SD mount FAIL"); return; }
   for (;;) {
     int n = fbReadDir(path);
     int sel = 0;
@@ -141,7 +142,7 @@ static void stFileBrowser() {
     }
     // act == 2: вверх по пути; на корне = выход
     char* sl = strrchr(path, '/');
-    if (!sl || sl == path) return;
+    if (!sl || sl == path) { sdEndWork(); return; }
     *sl = 0;
   }
 }
