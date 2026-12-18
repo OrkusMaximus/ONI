@@ -36,8 +36,9 @@
 #include "blocks/b_ble.h"
 #endif
 #include "blocks/b_settings.h"
+#include "blocks/b_web.h"
 
-#define FWVER "ONI kernel v0.11.2"
+#define FWVER "ONI kernel v0.11.3"
 #define ONI_DIAG 0   // 1 = серийный дамп пинов/heap каждую секунду (отладка)
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -88,6 +89,7 @@ static MenuItem M_RF[] = {
   { "CC1101 TEST",  ccSelftest, IC_CHIP },
 };
 static MenuItem M_SET[] = {
+  { "WEB MODE",     webMode,        IC_FILE },
   { "SYSTEM INFO",  stSystemInfo, IC_INFO },
   { "FILE BROWSER", stFileBrowser, IC_FOLDER },
   { "SELFTEST ALL", nullptr,      IC_CHECK }, // спец: runAll

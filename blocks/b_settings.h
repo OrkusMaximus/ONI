@@ -1,4 +1,4 @@
-// Блок SETTINGS: статус системы + NVS (Preferences) — заложено, не наполнять.
+// Блок SETTINGS: статус системы + NVS (Preferences).
 #pragma once
 #include <Preferences.h>
 #include "core.h"
@@ -7,8 +7,17 @@
 
 static Preferences s_prefs;
 
+#define WEB_PASS_LEN 64
+static char s_webPass[WEB_PASS_LEN] = "oni12345"; // default password
+
 static void stInit() {
-  s_prefs.begin("oni", true); // read-only пока: чтение без записи
+  s_prefs.begin("oni", false);
+  s_prefs.getString("webpass", s_webPass, WEB_PASS_LEN);
+  if (strlen(s_webPass) == 0) {
+    strcpy(s_webPass, "oni12345");
+    s_prefs.putString("webpass", s_webPass);
+  }
+  s_prefs.end();
 }
 
 static void stSystemInfo() {

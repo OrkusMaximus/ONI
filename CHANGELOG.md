@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.11.3] - 2026-12-18
+### Добавлено
+- WEB MODE: HTTP-сервер для скачивания файлов с SD карты. AP режим ONI-web (192.168.4.1) с паролем из настроек NVS (по умолчанию `oni12345`), файловый браузер (корень + подпапки), скачивание по HTTP. Меню SETTINGS → WEB MODE, выход long press.
+- Авто-создание каталогов SD: при инициализации SD карты создаются все необходимые папки (`/handshakes`, `/wifi/captures`, `/rf/captures`, `/logs`). При подключении новой SD карты структура создаётся автоматически.
+- Пароль AP хранится в NVS (namespace `oni`, ключ `webpass`), читается при старте, пароль показывается на экране WEB MODE и в serial-логе.
+
+### Проверено
+- Сборка v0.11.3: 1169037 байт (37% flash), globals 73328 байт (22% RAM). Прошивка на железе (Hash verified, 1175616 Б). BOOTMARK не проверен (serial не отвечает — возможно, прошёл до подключения к порту).
+
 ## [0.11.2] - 2026-12-18
 ### Исправлено
 - КРИТИЧНО: крах всей прошивки при входе в ЛЮБУЮ BLE-функцию (`abort()` в `coex_core_enable`, backtrace: `NimBLEDevice::init` -> `esp_bt_controller_enable` -> `coex_enable` -> abort). Причина: `WiFi.setSleep(false)` выключал Wi-Fi modem sleep, а ESP-IDF coex требует modem sleep при включённом Bluetooth (assert-строка в прошивке: "Should enable WiFi modem sleep when both WiFi and Bluetooth are enabled"). Модем-сон оставлен по умолчанию.

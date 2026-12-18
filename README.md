@@ -40,6 +40,7 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 
 ## Features — SETTINGS
 
+- `WEB MODE` — HTTP-сервер для скачивания файлов с SD карты. AP режим ONI-web (192.168.4.1), файловый браузер (корень + подпапки), скачивание по HTTP. Выход long press.
 - `SYSTEM INFO` — версия, heap, параметры flash/NVS.
 - `FILE BROWSER` — навигация по SD: каталоги, размеры, текстовый просмотр.
 - `SELFTEST ALL` — обход всех блоков (CC1101, SD, Wi-Fi) со сводным вердиктом.
@@ -58,10 +59,11 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 ## Architecture
 
 - Ядро (`ONI.ino`, `core.cpp`): экраны, карусель, arbitration радио/шины, L10N-шов `T(en,ru)`.
-- Блоки (`blocks/b_*.h`): самодостаточные единицы — состояние, `init`, `selftest`, вердикт. GFX, энкодер, Wi-Fi, BLE, SD, CC1101, арбитр шины, настройки.
+- Блоки (`blocks/b_*.h`): самодостаточные единицы — состояние, `init`, `selftest`, вердикт. GFX, энкодер, Wi-Fi, BLE, SD, CC1101, WEB (HTTP-сервер), арбитр шины, настройки.
 - Изменения радио — только внутри Wi-Fi-блока. Пользователи HSPI берут/отдают шину через арбитр.
 - Снифферы Wi-Fi работают на одном promisc-тракте (`snifMask`/`snifRun`) — переиспользование, а не отдельные копии.
 - Любая работа с SD идёт через арбитр (`sdBeginWork`/`sdEndWork`).
+- Авто-создание каталогов SD при инициализации (`sdMkdirs`): `/handshakes`, `/wifi/captures`, `/rf/captures`, `/logs` — при подключении новой карты структура создаётся автоматически.
 
 ## Hardware
 
