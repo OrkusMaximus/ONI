@@ -1,5 +1,5 @@
-// Блок SD: HSPI (SCK14 MOSI13, MISO=SD_MISO 27, CS=SD_CS 26), арбитр шины 'S'.
-// MISO разделён с CC1101 (12): арбитр перенастраивает хост под владельца.
+// Блок SD: HSPI (SPI1: SCK14 MOSI13 MISO17, CS=SD_CS 15). Отдельная шина,
+// MISO не делится с CC1101 (VSPI). Арбитр 'S' оставлен для совместимости вызовов.
 // Каталоги данных создаются при mount: /handshakes /rf/captures /logs.
 #pragma once
 #include <SD.h>

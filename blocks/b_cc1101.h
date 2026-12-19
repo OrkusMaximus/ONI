@@ -1,5 +1,6 @@
-// Блок CC1101: шина HSPI (SCK14 MOSI13, MISO=12 — новый модуль), CSN=21,
-// GDO0=4, GDO2=35. Арбитр шины 'C' (MISO разделён с SD=27).
+// Блок CC1101: шина VSPI (SCK18 MOSI23 MISO19 — общая с TFT, TFT write-only),
+// CSN=5, GDO0=4, GDO2=35 (опционально). VSPI инициализируется в setup() через
+// SPI.begin (TFT уже использует). Арбитр 'C' — no-op (шина не делится с SD).
 // VERSION (рег 0x30): 0x04/0x14/0x32/0x3C норм; 0x00 = нет связи; 0xFF = MISO залип.
 // Питание 3.3 В (не 5 В!).
 #pragma once
@@ -16,7 +17,7 @@ static bool ccReady() { return ccOk; }
 
 static void ccInit() {
   if (!busTake('C')) return;
-  ELECHOUSE_cc1101.setSpiBus(&hspi);
+  ELECHOUSE_cc1101.setSpiBus(&SPI);             // VSPI: общий с TFT
   ELECHOUSE_cc1101.setSpiPin(CC1101_SCK, CC1101_MISO, CC1101_MOSI, CC1101_CSN);
   ELECHOUSE_cc1101.setGDO(CC1101_GDO0, CC1101_GDO2);
   ELECHOUSE_cc1101.Init();
@@ -43,9 +44,9 @@ static void ccSelftest() {
   delayMicroseconds(10);
   int misoLo = digitalRead(CC1101_MISO);
   digitalWrite(CC1101_CSN, HIGH);
-  gfxRow(misoHi == 1, "0 MISO12 idle=%d CSlo=%d GDO=%d/%d", misoHi, misoLo, gdo0Hi, gdo2Hi);
+  gfxRow(misoHi == 1, "0 MISO%d idle=%d CSlo=%d GDO=%d/%d", CC1101_MISO, misoHi, misoLo, gdo0Hi, gdo2Hi);
   gfxRow(ccOk, "1 version 0x%02X %s", ccVer, ccOk ? "PASS" : "FAIL");
-  if (ccVer == 0x00) gfxNote("  0x00: no power/wire (CS21/VCC/MISO12)");
+  if (ccVer == 0x00) gfxNote("  0x00: no power/wire (CS5/VCC/MISO19)");
   if (ccVer == 0xFF) gfxNote("  0xFF: MISO stuck");
   if (!ccOk) { snprintf(ccVerdict, sizeof ccVerdict, "FAIL"); busGive('C'); return; }
 

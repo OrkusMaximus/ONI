@@ -38,7 +38,7 @@
 #include "blocks/b_settings.h"
 #include "blocks/b_web.h"
 
-#define FWVER "ONI kernel v0.11.3"
+#define FWVER "ONI kernel v0.12.0"
 #define ONI_DIAG 0   // 1 = серийный дамп пинов/heap каждую секунду (отладка)
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -196,7 +196,7 @@ void setup() {
   delay(200);
   logf("BOOTMARK %s", FWVER);
 
-  SPI.begin(TFT_SCLK, -1, TFT_MOSI); // VSPI только для TFT (MISO нет)
+  SPI.begin(TFT_SCLK, TFT_MISO, TFT_MOSI); // VSPI: TFT + CC1101 (MISO общий, TFT write-only)
   gfxInit();
   enc.init();
   busInit();
