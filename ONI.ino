@@ -16,6 +16,7 @@
  * цели энкодером), evil portal (AP+DNS+web), EAPOL-сниффер -> SD
  * (/handshakes/<SSID>_<bssid>.pcap), RF record/play/sweep, FILE BROWSER.
  * Канон сборки: --fqbn esp32:esp32:esp32:PartitionScheme=huge_app
+ * Найдена ошибка с CC1101, чиню
  */
 #include <Arduino.h>
 #include <SPI.h>
