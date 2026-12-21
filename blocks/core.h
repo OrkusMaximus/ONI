@@ -1,10 +1,8 @@
-// ONI kernel: контракт блоков.
-// Правила блока (обязательны):
-//  1. Блок автономен: своё состояние, свой init/selftest, не лезет в чужие модули.
-//  2. Радио (Wi-Fi/BT) и общая SPI-шина — только через явные точки ядра;
-//     блок НЕ трогаёт радио/шину чужих подсистем (урок BLE-deinit v2.0.5).
-//  3. Строки UI — только через T(en,ru): фундамент локализации (RU включим
-//     под экран 240x320; на 0.96" GLCD кириллица нечитаема — проверено).
+// ONI kernel: contract for blocks.
+// Rules:
+//  1. Block is autonomous: own state, own init/selftest.
+//  2. Radio (WiFi/BT) and shared SPI bus - only via core.
+//  3. UI strings - via T(en,ru) for localization.
 #pragma once
 #include <Arduino.h>
 
@@ -14,8 +12,8 @@ struct BlockDesc {
   const char* name;
   bool (*ready)();
   void (*selftest)();
-  char* verdict;      // короткий вердикт для меню ("OK"/"FAIL"/"--")
+  char* verdict;
 };
 
-void logf(const char* fmt, ...);          // serial-логер ядра
-const char* T(const char* en, const char* ru); // L10N-фундамент: ru игнорируется до 240x320
+void logf(const char* fmt, ...);
+const char* T(const char* en, const char* ru);

@@ -1,5 +1,5 @@
-// Иконки 16x16: 2 байта/строка, MSB = левый пиксель. Арт в комментариях.
-// Масштаб x3 = 48 px. Формат и имена совместимы со старой версией.
+// 16x16 icons: 2 bytes/row, MSB = left pixel. Art in comments.
+// Scale x3 = 48 px. Format and names compatible with old version.
 #pragma once
 #include <Arduino.h>
 // wifi

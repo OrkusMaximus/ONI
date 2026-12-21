@@ -1,10 +1,10 @@
-// Блок BLE: пассивный анализатор окружающего BLE-эфира (NimBLE 2.6.0 sniffer).
-// Урок v2.0.5: NimBLEDevice::deinit(true) из Wi-Fi скан-пути НЕ вызывать
-// никогда — выгрузка BT-контроллера рвёт coexistence. Здесь deinit(false).
+// BLE block: passive BLE analyzer (NimBLE 2.6.0 sniffer).
+// IMPORTANT: do not call NimBLEDevice::deinit(true) from WiFi scan path
+// BT unload breaks coexistence. Use deinit(false) here.
 // API NimBLE 2.6.0: setScanCallbacks(NimBLEScanCallbacks*, duplicates),
-// адрес через operator uint64_t, очистка clearResults().
-// Классификация по manufacturer company ID: 0x004C Apple (FindMy/AirTag),
-// 0x0075 Samsung, 0x06D9 Flipper, 0x00E0 Google. Полный список — serial.
+// address via operator uint64_t, clearResults().
+// Classify by manufacturer company ID: 0x004C Apple (FindMy/AirTag),
+// 0x0075 Samsung, 0x06D9 Flipper, 0x00E0 Google. Full list in serial.
 #pragma once
 #include <NimBLEDevice.h>
 #include "core.h"
@@ -21,7 +21,7 @@ static volatile uint32_t s_bleAdv = 0;
 
 static bool bleReady() { return bleOk; }
 
-// Busy-статус блока (свой, не чужой wf-флаг): кнопка энкодера = стоп.
+// Block busy status (own flag, not wf): encoder button = stop.
 static bool bleBusy = false;
 static bool bleStopRequested() { int ev = enc.poll(); enc.ticks(); return ev == 2; }
 static void bleBeginBusy() { bleBusy = true; enc.poll(); }
@@ -46,7 +46,7 @@ static void bleTrack(const NimBLEAdvertisedDevice* d) {
     snprintf(s_ble[i].name, 17, "%s", d->getName().c_str());
 }
 
-// NimBLE 2.6.0: приёмник через наследника NimBLEScanCallbacks.
+// NimBLE 2.6.0: receiver via NimBLEScanCallbacks subclass.
 class BleScanCb : public NimBLEScanCallbacks {
  public:
   void onResult(const NimBLEAdvertisedDevice* dev) override { bleTrack(dev); }
@@ -56,9 +56,9 @@ static BleScanCb s_bleCb;
 static bool bleStart() {
   NimBLEDevice::init("oni");
   s_scan = NimBLEDevice::getScan();
-  s_scan->setActiveScan(false); // пассивно: не отвечаем, тише по эфиру
-  s_scan->setScanCallbacks(&s_bleCb, true); // duplicates: считаем каждый кадр
-  if (!s_scan->start(0, false)) { // 0 = бесконечно
+  s_scan->setActiveScan(false); // passive: no response, quieter on air
+  s_scan->setScanCallbacks(&s_bleCb, true); // duplicates: count every frame
+  if (!s_scan->start(0, false)) { // 0 = infinite
     s_scan->clearResults();
     return false;
   }
@@ -66,7 +66,7 @@ static bool bleStart() {
 }
 static void bleStop() {
   if (s_scan) { s_scan->stop(); s_scan->clearResults(); s_scan = nullptr; }
-  NimBLEDevice::deinit(false); // НЕ true — урок v2.0.5
+  NimBLEDevice::deinit(false); // NOT true - see v2.0.5 lesson
 }
 
 static void bleInit() {
@@ -85,9 +85,9 @@ static const char* bleVendor(uint16_t cid) {
   }
 }
 
-// BLE ANALYZER: зоны — заголовок+подсказка 0..16, КРУПНЫЙ adv/s 24..56,
-// dev= 58..68, 2 устройства 68..88→(68,74 font1). Перерисовка полос,
-// big — только при смене значения. Полный список — serial-лог.
+// BLE ANALYZER: zones - header+hint 0..16, big adv/s 24..56,
+// dev= 58..68, 2 devices 68..88. Redraw rows,
+// big - only on value change. Full list in serial.
 static void bleAnalyzer() {
   gfxHeader("BLE ANALYZER");
   if (!bleStart()) { gfxNote("scan FAIL"); bleOk = false; snprintf(bleVerdict, 8, "FAIL"); return; }
@@ -97,12 +97,10 @@ static void bleAnalyzer() {
   uint32_t lastDraw = 0, lastAdv = 0, shown = 0xFFFFFFFF;
   while (bleBusy && !bleStopRequested()) {
     if (millis() - lastDraw >= 500) {
-      uint32_t rate = (s_bleAdv - lastAdv) * 2; // за 500 мс → пакетов/с
+      uint32_t rate = (s_bleAdv - lastAdv) * 2;
       lastAdv = s_bleAdv;
       if (rate != shown) { gfxBig(20, 2, TFT_YELLOW, "%lu adv/s", rate); shown = rate; }
       gfxRowAt(52, TFT_SILVER, "devices=%d", s_bleN);
-      // Одна строка «последнее устройство» (y=68..76, font1 влезает в 80 px).
-      // Полный список из 12 — в serial-логе по stop.
       if (s_bleN > 0) {
         int i = s_bleN - 1;
         char nm[10];
@@ -122,7 +120,6 @@ static void bleAnalyzer() {
     logf("  %012llX cid=%04X rssi=%d '%s'", s_ble[i].addr, s_ble[i].cid, s_ble[i].rssi, s_ble[i].name);
 }
 
-// BLE SNIFF FINDMY:Unique-счёт Apple-разметки (0x004C) — наблюдение FindMy/AirTag.
 static void bleFindMySniff() {
   gfxHeader("BLE FINDMY: Apple");
   if (!bleStart()) { gfxNote("scan FAIL"); bleOk = false; snprintf(bleVerdict, 8, "FAIL"); return; }

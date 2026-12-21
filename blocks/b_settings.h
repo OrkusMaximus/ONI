@@ -1,4 +1,4 @@
-// Блок SETTINGS: статус системы + NVS (Preferences).
+// SETTINGS block: system status + NVS (Preferences).
 #pragma once
 #include <Preferences.h>
 #include "core.h"
@@ -55,9 +55,9 @@ static void stAbout() {
   gfxNote("long=back");
 }
 
-// Файловый браузер SD: обход каталогов, размеры, предпросмотр текстовых.
-// Каталог: список (5 строк), клик=в каталог/файл, long=вверх/выход.
-// Файл: первые строки, клик/long=назад.
+// SD file browser: directory traversal, sizes, text preview.
+// Directory: list (5 rows), click=enter, long=up/exit.
+// File: first lines, click/long=back.
 #define FB_MAX 24
 static char s_fbName[FB_MAX][17];
 static bool s_fbDir[FB_MAX];
@@ -80,7 +80,7 @@ static int fbReadDir(const char* path) {
     f.close();
   }
   d.close();
-  for (int i = 0; i < n - 1; i++) // сортировка выбором: каталоги, затем по имени
+  for (int i = 0; i < n - 1; i++) // selection sort: directories, then by name
     for (int j = i + 1; j < n; j++) {
       bool sw = (s_fbDir[j] && !s_fbDir[i]) ||
                 (s_fbDir[j] == s_fbDir[i] && strcmp(s_fbName[j], s_fbName[i]) < 0);
@@ -99,8 +99,7 @@ static void fbShowFile(const char* path) {
   File f = SD.open(path, FILE_READ);
   if (!f) { gfxNote("open FAIL"); return; }
   gfxNote(path);
-  // readStringUntil на двоичном/большом файле собирал String до '\n' или EOF
-  // → пик heap и риск OOM. Побайтовый reading с фиксированным буфером.
+  // -> heap peak and OOM risk. Byte-by-byte reading with fixed buffer.
   int y = 0;
   char ln[28]; int li = 0; int ch;
   while (y < 5 && (ch = f.read()) >= 0) {
@@ -112,7 +111,7 @@ static void fbShowFile(const char* path) {
   }
   if (li && y < 5) { ln[li] = 0; gfxRowAt(gfxY + y * 10, TFT_WHITE, "%s", ln); }
   f.close();
-  while (enc.poll() == 0) delay(20); // клик/long = выход
+  while (enc.poll() == 0) delay(20); // click/long = exit
 }
 
 static void stFileBrowser() {
@@ -121,10 +120,10 @@ static void stFileBrowser() {
   for (;;) {
     int n = fbReadDir(path);
     int sel = 0;
-    int act = 0; // 0 = нет, 1 = открыть sel, 2 = вверх
+    int act = 0; // 0=no, 1=open sel, 2=up
     int drawn = -1;
     while (!act) {
-      if (drawn != sel) {        // полный экран только при смене каталога/выбора
+      if (drawn != sel) {        // full screen only on directory/selection change
         gfxClearScreen();
         tft.setTextFont(1);
         tft.setTextColor(TFT_CYAN);
@@ -140,7 +139,7 @@ static void stFileBrowser() {
         } else {
           tft.setTextFont(2);
           tft.setTextColor(TFT_YELLOW);
-          char nm[21]; snprintf(nm, sizeof nm, "%s", s_fbName[sel]); // 20 симв.
+          char nm[21]; snprintf(nm, sizeof nm, "%s", s_fbName[sel]); // 20 chars
           int w = tft.textWidth(nm);
           tft.setCursor(w > 160 ? 0 : (160 - w) / 2, 44);
           tft.print(nm);
@@ -164,7 +163,7 @@ static void stFileBrowser() {
       if (n > 0 && d) sel = ((sel + d) % n + n) % n;
       if (ev == 2) act = 2;
       else if (ev == 1 && n > 0) act = 1;
-      else if (ev == 1) act = 2; // клик по пустому каталогу = вверх
+      else if (ev == 1) act = 2; // click on empty directory = up
       delay(20);
     }
     if (act == 1) {
@@ -175,7 +174,7 @@ static void stFileBrowser() {
       fbShowFile(np);
       continue;
     }
-    // act == 2: вверх по пути; на корне = выход
+    // act == 2: up path; at root = exit
     char* sl = strrchr(path, '/');
     if (!sl || sl == path) { sdEndWork(); return; }
     *sl = 0;

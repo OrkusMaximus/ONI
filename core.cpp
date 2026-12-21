@@ -1,6 +1,6 @@
-// ONI ядро: реализация логгера и L10N-фундамента.
-// RU-строки принимаются, но возвращаются EN: движок включим под экран 240x320
-// (на 0.96" GLCD кириллица нечитаема — проверено дважды, не повторять).
+// ONI kernel: logger and L10N foundation implementation.
+// RU strings accepted but return EN: engine for 240x320 screen
+// (0.96" GLCD Cyrillic unreadable - verified twice, do not repeat).
 #include "blocks/core.h"
 #include <stdio.h>
 #include <stdarg.h>

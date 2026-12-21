@@ -1,7 +1,5 @@
-// Блок RF (CC1101): запись сигнала, воспроизведение, перебор популярных сигналов.
-// Арбитр шины 'C'. Данные: /rf/captures/cap_NNN.pcap-like (.raw: freq,rate,bytes).
-// Формат .raw: [4]=freq_hz [2]=bitrate_raw [2]=len [N]=payload — свой простой формат,
-// полный raw-IFS сэмпл (для точного повтора) — этап 2 (нужен radio raw RX).
+// RF block (CC1101): record, playback, sweep.
+// Bus arbitration 'C'. Data: /rf/captures/.
 #pragma once
 #include <SmartRC_CC1101.h>
 #include "core.h"
@@ -11,7 +9,7 @@
 
 #define RF_MHZ 433.92
 
-// Последний принятый пакет в RAM (для воспроизведения; SD-загрузка — след. ревизия)
+// Last received packet in RAM (for playback).
 static uint8_t s_rfLast[64] = {0};
 static int s_rfLastLen = 0;
 
@@ -25,8 +23,8 @@ static int rfCapCount() {
   return n;
 }
 
-// ---------- 1. Запись сигнала: RSSI-монитор + захват GDO0 (асинхронный OOK) ----------
-// Порог записи выбирается энкодером (клик — старт/старт-стоп, long — выход в меню).
+// Record: RSSI monitor + GDO0 capture (async OOK).
+// Click = start/stop recording. Long press = exit.
 #define RF_RSSI_MIN      -90.0
 #define RF_RSSI_RELEASE  -70.0
 #define RF_SAVE_COOLDOWN 300
@@ -91,7 +89,7 @@ static void rfRecord() {
   if (!ccReady()) { gfxNote("CC1101 FAIL"); return; }
   if (!busTake('C')) { gfxNote("bus busy"); return; }
 
-  // Настройка: асинхронный OOK, 433.92 МГц
+  // Config: async OOK, 433.92 MHz
   ELECHOUSE_cc1101.setModulation(2);
   ELECHOUSE_cc1101.setMHZ(RF_MHZ);
   ELECHOUSE_cc1101.setSyncMode(0);
@@ -103,8 +101,8 @@ static void rfRecord() {
   gfxRowAt(50, TFT_RED, "STOPPED");
   gfxNote("click=start  long=exit");
 
-  int threshold = -60;  // порог dBm
-  bool recording = false;  // флаг записи
+  int threshold = -60;
+  bool recording = false;
   float lastRssi = -200.0, maxRssi = -200.0;
   bool aboveThresh = false;
   uint32_t lastSaveMs = 0;
@@ -116,7 +114,7 @@ static void rfRecord() {
     int d = enc.ticks();
     int ev = enc.poll();
 
-    // Энкодер: выбор порога
+    // Encoder: threshold selection
     if (d) {
       threshold += d;
       if (threshold > -20) threshold = -20;
@@ -124,16 +122,16 @@ static void rfRecord() {
       gfxRowAt(20, TFT_CYAN, "THRESH: %d dBm", threshold);
     }
 
-    // Клик: start/stop записи
+    // Click: toggle recording
     if (ev == 1) {
       recording = !recording;
       gfxRowAt(50, recording ? TFT_GREEN : TFT_RED, recording ? "RECORDING" : "STOPPED");
     }
 
-    // Long press: немедленный стоп + выход
+    // Long press: exit
     if (ev == 2) break;
 
-    // Опрос RSSI каждые RF_SCAN_MS
+    // RSSI poll every RF_SCAN_MS
     if (millis() - lastScan >= RF_SCAN_MS) {
       lastScan = millis();
       float rssi = ELECHOUSE_cc1101.getRssi();
@@ -143,7 +141,7 @@ static void rfRecord() {
       gfxRowAt(30, rssi > threshold ? TFT_RED : TFT_WHITE, "RSSI: %.1f dBm", rssi);
       gfxRowAt(40, TFT_SILVER, "SAVED: %d  MAX: %.1f", savedCount, maxRssi);
 
-      // Запись при превышении порога (только если recording=true)
+      // Record on threshold (if recording=true)
       bool saveNow = (recording && rssi > threshold && !aboveThresh &&
                       (millis() - lastSaveMs > RF_SAVE_COOLDOWN));
       if (saveNow) {
@@ -160,14 +158,13 @@ static void rfRecord() {
     delay(2);
   }
 
-  ELECHOUSE_cc1101.SpiStrobe(0x39);  // SIDLE
+  ELECHOUSE_cc1101.SpiStrobe(0x39);
   wfEndBusy();
   busGive('C');
   gfxNote("EXIT: files on /rf/captures");
 }
 
-// ---------- 2. Воспроизведение: RAM-буфер (последняя запись) или SD-файл ----------
-static int rfLoadFile(int idx) { // загрузить cap_NNN.raw в s_rfLast; 0 = нет файла
+static int rfLoadFile(int idx) {
   char path[64];
   snprintf(path, sizeof path, "/rf/captures/cap_%03d.raw", idx);
   if (!sdBeginWork()) return 0;
@@ -192,8 +189,6 @@ static void rfPlayback() {
   if (!ccReady()) { gfxNote("CC1101 FAIL"); return; }
   if (!busTake('C')) { gfxNote("bus busy"); return; }
   if (s_rfLastLen == 0) {
-    // SD-доступ при держимой шине 'C' невозможен (арбитр запрещает вложенное
-    // владение): отпускаем 'C', считаем/грузим, берём обратно.
     int c = 0;
     busGive('C');
     if (sdReady() && sdBeginWork()) { c = rfCapCount(); sdEndWork(); }
@@ -221,10 +216,6 @@ static void rfPlayback() {
   busGive('C');
 }
 
-// ---------- 3. Перебор популярных сигналов ----------
-// Заглушка-каркас: честный перебор берётся из списка (реестр кодов шлагбаумов
-// с GitHub — отдельный этап, файл /rf/codes.bin на SD). Пока: проба каналов 0..8
-// 2-FSK 433.92 короткими преамбулами (проверка TRX-тракта, не «взлом шлагбаума»).
 static void rfSweep() {
   gfxHeader("RF SWEEP");
   if (!ccReady()) { gfxNote("CC1101 FAIL"); return; }

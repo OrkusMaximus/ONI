@@ -1,7 +1,7 @@
-// Блок NRF24 (nRF24L01+PA/LNA, Si24R1-клон): CE=NRF24_CE(21), CSN=NRF24_CSN(22).
-// Диагностика нижнего уровня: CONFIG=0x0C/STATUS=0x0E норм; 0xFF = MISO не
-// драйвится (нет питания/обрыв CS/CE), 0x00 = MISO залип.
-// Электрика: 1.9–3.6 В, кондёр 10–100 мкФ, SPI режим 0 <=10 МГц, PLL lock 130 мкс.
+// NRF24 block (nRF24L01+PA/LNA, Si24R1 clone): CE=21, CSN=22.
+// Low-level diagnostics: CONFIG=0x0C/STATUS=0x0E OK; 0xFF = MISO not
+// driven (no power/CS/CE break), 0x00 = MISO stuck.
+// Electrical: 1.9-3.6V, cap 10-100uF, SPI mode 0 <=10MHz, PLL lock 130us.
 #pragma once
 #include <RF24.h>
 #include <SPI.h>
@@ -35,7 +35,7 @@ static void nrfInit() {
 
 static void nrfSelftest() {
   gfxHeader("TEST NRF24");
-  // PROBE: MISO в покое (CSN высокий). 1 = подтянута (норма), 0 = залип в 0.
+  // PROBE: MISO idle (CSN high). 1 = pulled up (OK), 0 = stuck low.
   digitalWrite(NRF24_CSN, HIGH);
   delayMicroseconds(10);
   int misoIdle = digitalRead(TFT_MISO);
@@ -63,14 +63,14 @@ static void nrfSelftest() {
   nrf.setRetries(0, 0);
   nrf.setCRCLength(RF24_CRC_DISABLED);
   nrf.setPayloadSize(32);
-  nrf.setPALevel(RF24_PA_MAX, true);  // LNA-бит для Si24R1 PA/LNA плат
+  nrf.setPALevel(RF24_PA_MAX, true);  // LNA bit for Si24R1 PA/LNA boards
   nrf.setDataRate(RF24_2MBPS);
   nrf.openWritingPipe(0xF0F0F0F0E1LL);
   uint8_t pat[32]; memset(pat, 0xA5, 32);
   bool tx = nrf.write(pat, 32);
   gfxRow(tx, "4 tx path (noack write) %s", tx ? "PASS" : "FAIL");
 
-  // radio loopback: TX_ADDR == RX pipe, 1 Мбит, dyn payload
+  // radio loopback: TX_ADDR == RX pipe, 1Mbps, dyn payload
   nrf.powerUp();
   nrf.stopListening();
   nrf.setDataRate(RF24_1MBPS);

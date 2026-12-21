@@ -1,6 +1,6 @@
-// Блок WEB: файловый сервер для скачивания данных с SD карты.
-// AP режим ONI-web, HTTP сервер, файловый браузер, скачивание.
-// Зависимости: b_sd.h (SD), b_gfx.h (экран), b_wifi.h (wfStopRequested), b_settings.h (s_webPass).
+// WEB block: file server for downloading data from SD card.
+// AP mode ONI-web, HTTP server, file browser, download.
+// Dependencies: b_sd.h (SD), b_gfx.h (display), b_wifi.h (wfStopRequested), b_settings.h (s_webPass).
 #pragma once
 #include <WiFi.h>
 #include <WebServer.h>
@@ -24,7 +24,7 @@ static void webStop() {
   logf("[web] stopped");
 }
 
-// Главная страница: список папок
+// Home page: folder list
 static void webIndex() {
   if (!sdReady()) {
     webSrv->send(500, "text/html", "<h1>SD FAIL</h1>");
@@ -46,7 +46,7 @@ static void webIndex() {
                 "</style></head><body>"
                 "<h1>ONI SD Card</h1>";
   
-  // Корневые папки
+  // Root folders
   File root = SD.open("/");
   if (root) {
     while (File entry = root.openNextFile()) {
@@ -64,7 +64,7 @@ static void webIndex() {
   webSrv->send(200, "text/html", html);
 }
 
-// Список файлов в папке
+// File list in folder
 static void webListDir() {
   String dir = webSrv->arg("dir");
   if (dir.length() == 0) {
@@ -118,7 +118,7 @@ static void webListDir() {
   webSrv->send(200, "text/html", html);
 }
 
-// Скачивание файла
+// File download
 static void webDownload() {
   String file = webSrv->arg("file");
   if (file.length() == 0) {
@@ -139,7 +139,7 @@ static void webDownload() {
     return;
   }
   
-  // Content-Disposition: attachment для скачивания
+  // Content-Disposition: attachment for download
   String filename = path;
   int slash = filename.lastIndexOf('/');
   if (slash >= 0) filename = filename.substring(slash + 1);
@@ -150,7 +150,7 @@ static void webDownload() {
   sdEndWork();
 }
 
-// Главная функция для меню: запуск WEB + ожидание
+// Main menu function: start WEB + wait
 static void webMode() {
   gfxHeader("WEB MODE");
   
@@ -159,7 +159,7 @@ static void webMode() {
     return;
   }
   
-  // AP режим с паролем из настроек
+  // AP mode with password from settings
   WiFi.softAP("ONI-web", s_webPass, 1, 0, 8);
   IPAddress ip = WiFi.softAPIP();
   logf("[web] AP started, IP=%s pass='%s'", ip.toString().c_str(), s_webPass);

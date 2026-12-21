@@ -1,13 +1,6 @@
-// Блок GFX: ST7735S 80x160. Всё отображение — через блок.
-// GFX_ROT: ед. точка калибровки ориентации. 1 = ландшафт как в v0.4;
-// 3 = те же 160x80, но развёрнуты на 180° (экран «вверх ногами» на корпусе).
-//
-// Правила рендера (устраняют рябь/наложения):
-//  - fillScreen — только при СМЕНЕ экрана (gfxHeader), не в цикле обновления;
-//  - обновление строк/списков — gfxRowAt(): очистка полосы + печать, экран
-//    не очищается целиком;
-//  - статусная полоса (y=64) — gfxStatus(), перерисовка только при смене
-//    текста.
+// GFX block: ST7735S 80x160 display.
+// Rotation: 1=landscape, 3=upside-down.
+// Render rules: fillScreen only on screen change; update rows via gfxRowAt; status bar at y=64.
 #pragma once
 #include <TFT_eSPI.h>
 #include "core.h"
@@ -21,8 +14,7 @@ static int gfxY = 0;
 #define GFX_STATUS_Y 64
 static char s_statusLast[48] = {0};
 
-// Иконка 16x16 (2 байта/строка, MSB = левый пиксель) со скейлом.
-// 16*3=48 px — на 160x80 это крупный, читаемый знак, не «капля».
+// 16x16 icon (2 bytes per row, MSB=left pixel) with scale.
 static void gfxIcon(const uint8_t* bmp, int x, int y, int scale, uint16_t fg) {
   for (int r = 0; r < 16; r++)
     for (int c = 0; c < 16; c++)
@@ -36,7 +28,7 @@ static void gfxInit() {
   tft.fillScreen(TFT_BLACK);
   tft.setTextDatum(TL_DATUM);
 }
-// Очистка экрана + сброс кэша статуса (чтобы следующий gfxStatus точно печатал).
+// Clear screen and reset status cache.
 static void gfxClearScreen() {
   tft.fillScreen(TFT_BLACK);
   gfxY = 0;
@@ -52,9 +44,7 @@ static void gfxHeader(const char* txt) {
   gfxY = 17;
 }
 
-// Строка статуса: фиксированная полоса y=64. Печать ТОЛЬКО при смене текста
-// (перерисовка того же текста = мерцание: ST7735 без vsync). Полоса чистится
-// целиком — остатки длинных значений не накладываются на короткие.
+// Status bar at y=64. Only redraw on text change (avoid flicker).
 static void gfxStatus(const char* fmt, ...) {
   va_list ap; char b[48];
   va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
@@ -67,8 +57,7 @@ static void gfxStatus(const char* fmt, ...) {
   tft.print(b);
 }
 
-// Строка в абсолютной позиции с очисткой своей полосы. Для списков/счётчиков
-// в циклах: без fillScreen, без остатков. font1 (6x8), h=10.
+// Row at absolute position with clear. For lists/counters in loops.
 static void gfxRowAt(int y, uint16_t color, const char* fmt, ...) {
   va_list ap; char b[48];
   va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
@@ -79,9 +68,7 @@ static void gfxRowAt(int y, uint16_t color, const char* fmt, ...) {
   tft.print(b);
 }
 
-// Крупный центрированный счётчик: font2 × scale (16×32 при scale=2).
-// Полоса очищается целиком на всю ширину — остатки длинных значений не
-// накладываются. Только при смене значения (вызывать из троттл-блока).
+// Large centered counter: font2 x scale.
 static void gfxBig(int y, uint8_t scale, uint16_t color, const char* fmt, ...) {
   va_list ap; char b[24];
   va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);

@@ -1,7 +1,5 @@
-// Блок ENCODER: EC11 (S1=ENC_CLK 25, S2=ENC_DT 33, KEY=ENC_SW 32).
-// Квадратура: 4 фронта/щелчок -> getCount()/4. Кнопка: INPUT_PULLUP,
-// debounce 20 мс (GPIO25 шумный — без debounce ложные срабатывания, проверено),
-// long >= 400 мс срабатывает сразу при удержании, клик < 400 мс — на отпускании.
+// Encoder block: EC11 (S1=25, S2=33, KEY=32).
+// Quadrature: 4 edges per click. Button: debounce 20ms, long press >= 400ms.
 #pragma once
 #include <ESP32Encoder.h>
 #include "core.h"
@@ -18,18 +16,14 @@ struct EncBlock {
     enc.setCount(0);
     pinMode(ENC_SW, INPUT_PULLUP);
   }
-  // дельта щелчков с прошлого вызова
+  // Delta clicks since last call
   int ticks() {
     int s = (int)(enc.getCount() / 4);
     int d = s - steps;
     steps = s;
     return d;
   }
-  // 0 = нет, 1 = клик (отпущено, короткое), 2 = long (сразу при удержании >=400 мс).
-  // Long — НА ПОРОГЕ удержания: отклик мгновенный, не надо отпускать и жать
-  // заново. Потери события нет: циклы опроса идут каждые ~20 мс << 400 мс,
-  // порог всегда успевает быть замеченным. Клик — на отпускании, если long
-  // уже не сработал.
+  // Returns: 0=no event, 1=short click (on release), 2=long press (at 400ms).
   int poll() {
     bool lvl = (digitalRead(ENC_SW) == LOW);
     uint32_t now = millis();
