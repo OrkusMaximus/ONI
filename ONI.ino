@@ -1,22 +1,5 @@
 /*
- * ONI — ядро (kernel). Проект атаки на ESP32-WROOM32 (наследник MARADER).
- * Архитектура: ядро-скелет + автономные блоки blocks/b_*.h.
- *  - каждый блок: состояние, init, selftest, вердикт;
- *  - радио и SPI-шина — только через явные точки ядра (b_bus: арбитр HSPI);
- *  - UI-строки — через T(en,ru) (фундамент RU).
- *
- * Пины (канон ForONI.txt = MARADER.ino, фактический монтаж 21.12.2026):
- *   VSPI TFT: SCLK18 MOSI23 CS22 DC26 RST16 (MISO19 общий с CC1101, TFT write-only)
- *   VSPI CC1101: SCK18 MISO19 MOSI23 CSN5 GDO0-4 GDO2-35
- *   HSPI SD: SCK14 MOSI13 MISO17 CS15
- *   EC11:     S1=25 S2=33 KEY=32 (фактический монтаж)
- *
- * v0.5.0: двухуровневое меню WIFI/BLE/RF/SETTINGS; SCAN-список AP на экране,
- * deauth-спам по ротору (AP стартует на канале цели), DEAUTH TARGET (выбор
- * цели энкодером), evil portal (AP+DNS+web), EAPOL-сниффер -> SD
- * (/handshakes/<SSID>_<bssid>.pcap), RF record/play/sweep, FILE BROWSER.
- * Канон сборки: --fqbn esp32:esp32:esp32:PartitionScheme=huge_app
- * Ошибка локализированна и находится в работе, переделана распиновка модуля
+ * ONI kernel v0.12.1
  */
 #include <Arduino.h>
 #include <SPI.h>
@@ -40,12 +23,10 @@
 #include "blocks/b_web.h"
 
 #define FWVER "ONI kernel v0.12.1"
-#define ONI_DIAG 0   // 1 = серийный дамп пинов/heap каждую секунду (отладка)
+#define ONI_DIAG 0
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
 static Screen scr = SCR_MENU_MAIN;
-// Отдельная точка возврата из SCR_RUN: самотест запускается с ГЛАВНОГО экрана,
-// клик после него обязан вернуть на главный, а не в подменю раздела.
 static Screen runRet = SCR_MENU_MAIN;
 
 struct MenuItem {
@@ -54,7 +35,6 @@ struct MenuItem {
   const uint8_t* icon;
 };
 
-// Разделы верхнего уровня
 static MenuItem M_WIFI[] = {
   { "SCAN",         wfScanView,        IC_WIFI },
   { "PKT MONITOR",  wfPacketMonitor,   IC_PKT },
@@ -80,7 +60,7 @@ static MenuItem M_BLE[] = {
   { "BLE ANALYZER", bleAnalyzer,   IC_BLE },
   { "BLE FINDMY",   bleFindMySniff, IC_APPLE },
 #else
-  { "COMING SOON",  stAbout, IC_BLE }, // BLE вне скоупа (решение: пропустить)
+  { "COMING SOON",  stAbout, IC_BLE },
 #endif
 };
 static MenuItem M_RF[] = {
@@ -93,7 +73,7 @@ static MenuItem M_SET[] = {
   { "WEB MODE",     webMode,        IC_FILE },
   { "SYSTEM INFO",  stSystemInfo, IC_INFO },
   { "FILE BROWSER", stFileBrowser, IC_FOLDER },
-  { "SELFTEST ALL", nullptr,      IC_CHECK }, // спец: runAll
+  { "SELFTEST ALL", nullptr,      IC_CHECK },
   { "ABOUT",        stAbout,      IC_ABOUT },
 };
 
@@ -126,14 +106,9 @@ static void runAll() {
   logf("[poly] %s", sum);
 }
 
-// Карточка функции: ОДНА крупная иконка (16x16 x3 = 48 px) + подпись font2.
-// 160x80: иконка по центру сверху, подпись под ней, полоса счётчика (i/n) и
-// подсказка — в нижней полосе. Перерисовка только при смене выбора.
 static void drawCard(const char* title, const uint8_t* const* icons,
                      const char* const* labels, int n, int selIdx,
                      const char* hint) {
-  // Геометрия впритык под 160x80: title font1 0..8, иконка 8..56,
-  // подпись font2 56..72, подсказка font1 72..80.
   gfxClearScreen();
   tft.setTextFont(1);
   tft.setTextColor(TFT_CYAN);
@@ -157,14 +132,13 @@ static void drawMain() {
   static const uint8_t* icons[SEC_N];
   static const char* ls[SEC_N];
   for (int i = 0; i < SEC_N; i++) { icons[i] = SECS[i].icon; ls[i] = SECS[i].name; }
-  // Подсказка называет КАЖДЫЙ жест: клик=открыть раздел, long=полный самотест.
   drawCard(FWVER, icons, ls, SEC_N, sec, "click=open  long=test");
 }
 
 static void drawSub() {
   Section& s = SECS[sec];
   static const uint8_t* icons[24];
-  static const char* ls[24]; // запас: разделы не длиннее 16 пунктов
+  static const char* ls[24];
   int n = s.n;
   for (int i = 0; i < n; i++) { icons[i] = s.items[i].icon; ls[i] = s.items[i].label; }
   drawCard(s.name, icons, ls, n, s.sel, "click=run  long=back");
@@ -176,7 +150,7 @@ static void activateSub() {
   Section& s = SECS[sec];
   MenuItem& it = s.items[s.sel];
   logf("[menu] %s/%s", s.name, it.label);
-  if (!it.fn) { // спецпункт SELFTEST ALL
+  if (!it.fn) {
     runAll();
     scr = SCR_RUN; runRet = SCR_MENU_SUB;
     tft.setTextFont(1); tft.setTextColor(TFT_SILVER);
@@ -197,14 +171,14 @@ void setup() {
   delay(200);
   logf("BOOTMARK %s", FWVER);
 
-  SPI.begin(TFT_SCLK, TFT_MISO, TFT_MOSI, TFT_CS); // VSPI: TFT + CC1101 (CS=22 TFT, CSN=5 CC1101)
+  SPI.begin(TFT_SCLK, TFT_MISO, TFT_MOSI, TFT_CS);
   gfxInit();
   enc.init();
   busInit();
 
   sdInit();
 #if USE_CC1101
-  ccInit();   // до wfInit/bleInit — как в MARADER.ino (эталон)
+  ccInit();
 #endif
   wfInit();
 #if USE_BLE
@@ -215,7 +189,6 @@ void setup() {
   drawMain();
 }
 
-// Диагностика пинов: только под ONI_DIAG=1 (в проде спамит serial каждую секунду)
 #if ONI_DIAG
 static void loopDiag() {
   static uint32_t at = 0;
@@ -242,7 +215,7 @@ void loop() {
     if (d) { s.sel = ((s.sel + d) % s.n + s.n) % s.n; drawSub(); }
     if (ev == 1) activateSub();
     else if (ev == 2) { drawMain(); scr = SCR_MENU_MAIN; }
-  } else { // SCR_RUN: клик/long = возврат туда, откуда запустили
+  } else {
     if (ev == 1 || ev == 2) {
       if (runRet == SCR_MENU_MAIN) drawMain(), scr = SCR_MENU_MAIN;
       else drawSub(), scr = SCR_MENU_SUB;

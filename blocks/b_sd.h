@@ -1,6 +1,3 @@
-// Блок SD: HSPI (SPI1: SCK14 MOSI13 MISO17, CS=SD_CS 15). Отдельная шина,
-// MISO не делится с CC1101 (VSPI). Арбитр 'S' оставлен для совместимости вызовов.
-// Каталоги данных создаются при mount: /handshakes /rf/captures /logs.
 #pragma once
 #include <SD.h>
 #include "core.h"
@@ -21,8 +18,6 @@ static void sdMkdirs() {
   if (!SD.exists("/logs")) SD.mkdir("/logs");
 }
 
-// Монтирование всегда через арбитр: шина взята, владелец 'S'.
-// 1 МГц — как в MARADER.ino (эталон). 4/10 МГц маргинальны на длинных проводах.
 static bool sdMount() {
   if (!busTake('S')) return false;
   return SD.begin(SD_CS, hspi, 1000000);
@@ -63,6 +58,5 @@ static void sdSelftest() {
   snprintf(sdVerdict, sizeof sdVerdict, (ok && rw) ? "OK" : "FAIL");
 }
 
-// Сессия для функций-пользователей (handshake/RF): взять/отдать вокруг файлов
 static bool sdBeginWork() { return sdOk && sdMount(); }
 static void sdEndWork()   { sdUnmount(); }
