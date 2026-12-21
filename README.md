@@ -80,3 +80,89 @@ Each block: own state, init, selftest, verdict. Radio and SPI bus - only via cor
 ## Version
 
 v0.12.1 - CC1101 fix (removed --allow-multiple-definition flag), RF RECORD with RSSI threshold.
+
+---
+
+# ONI (Русский)
+
+ESP32-WROOM32 платформа для атаки на BLE, Wi-Fi и частотах 433.92 МГц.
+Архитектура: ядро + автономные блоки.
+
+## Функции - WIFI
+
+- `SCAN` - активный скан 2.4 ГГц, список AP на экране: SSID, канал, RSSI. Выбор энкодером, клик = выход. Скан кэшируется и переиспользуется остальными функциями.
+- `PKT MONITOR` - широкополосный монитор трафика в promisc режиме: счётчик кадров, скорость в кадрах/с, хоп по каналам 1-13.
+- `CHAN ANALYZER` - 10-секундный замер загрузки каналов 1-13, гистограмма в двух колонках.
+- `PROBE SNIFF` - перехват Probe Request, имена ищущих сетей в serial-лог.
+- `KARMA AP` - ответ на Probe Request с тем же SSID, который ищет станция.
+- `DEAUTH SNIFF` - детект кадров Deauth/Disassociation, таблица пар attacker-target.
+- `RAW CAP->SD` - слепой дамп всех кадров в pcap на SD: `/wifi/captures/raw_NNN.pcap`.
+- `DEAUTH SPAM` - широковещательный deauth по списку AP с ротацией.
+- `DEAUTH TARGET` - точечный deauth: выбор AP из скан-списка энкодером.
+- `DEAUTH STA` - deauth по паре (AP, станция): выбор AP, 10с сбор станций, выбор станции.
+- `PMKID SNIFF` - пассивный сбор PMKID из EAPOL Key-Info (msg1), запись в `/handshakes/pmkid.22000` для `hashcat -m 22000`.
+- `PMKID VIEW` - просмотр PMKID файла на экране.
+- `BEACON RANDOM` - beacon spam с случайным SSID.
+- `BEACON LIST` - beacon spam по списку.
+- `AP CLONE` - клон AP: тот же SSID, открытая сеть.
+- `EVIL PORTAL` - evil portal: AP + DNS + web сервер для сбора учёток.
+- `SNIFF HS->SD` - EAPOL сниффер на SD: `/handshakes/<SSID>_<bssid>.pcap`.
+- `WIFI TEST` - самотест Wi-Fi.
+
+## Функции - BLE
+
+- `BLE ANALYZER` - пассивный анализатор BLE-эфира: скорость advertising, список устройств с классификацией по вендору.
+- `BLE FINDMY` - наблюдение FindMy/AirTag (Apple manufacturer ID 0x004C).
+
+## Функции - RF (CC1101)
+
+- `RECORD` - RSSI монитор + захват GDO0 (async OOK). Клик = старт/стоп записи. Long press = выход. Выбор порога энкодером. Файлы на `/rf/captures/`.
+- `PLAYBACK` - воспроизведение последнего принятого пакета из RAM или SD.
+- `SWEEP CH0-8` - перебор каналов 433.92 МГц короткими преамбулами (проверка TRX тракта).
+- `CC1101 TEST` - самотест CC1101: уровни MISO, версия, состояния TX/RX.
+
+## Функции - SETTINGS
+
+- `WEB MODE` - AP режим ONI-web, HTTP сервер, файловый браузер, скачивание с SD.
+- `SYSTEM INFO` - статус системы, heap, версия.
+- `FILE BROWSER` - браузер SD: обход каталогов, размеры, предпросмотр текста.
+- `SELFTEST ALL` - запуск всех самотестов: CC1101, SD, WIFI.
+- `ABOUT` - экран о программе.
+
+## Аппаратная часть
+
+- ESP32-WROOM-32, 4MB flash, `PartitionScheme=huge_app`
+- TFT ST7735S 80x160, CC1101, SD, EC11 энкодер
+- VSPI (общая, TFT + CC1101): SCK=18 MOSI=23 MISO=19; TFT CS=22 DC=26 RST=16; CC1101 CSN=5 GDO0=4 GDO2=35
+- HSPI (отдельная, SD): SCK=14 MOSI=13 MISO=17 CS=15
+- EC11: S1=25 S2=33 KEY=32
+
+## Сборка
+
+```
+arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app"
+arduino-cli upload  --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app" --port /dev/ttyUSB0
+```
+
+ВАЖНО: не добавляй `--build-property 'build.extra_flags=-Wl,--allow-multiple-definition'` - этот флаг ломает инициализацию CC1101 (VERSION регистр читается как 0x00). ONI компилируется без него.
+
+## Архитектура
+
+Ядро + автономные блоки:
+- `blocks/core.h` - контракт блоков
+- `blocks/b_gfx.h` - дисплей (ST7735S 80x160)
+- `blocks/b_encoder.h` - EC11 энкодер
+- `blocks/b_bus.h` - арбитраж SPI шины
+- `blocks/b_sd.h` - SD карта
+- `blocks/b_cc1101.h` - радио CC1101
+- `blocks/b_wifi.h` - Wi-Fi атаки
+- `blocks/b_ble.h` - BLE анализатор
+- `blocks/b_rf.h` - RF запись/воспроизведение/перебор
+- `blocks/b_settings.h` - системные настройки, браузер файлов
+- `blocks/b_web.h` - веб сервер
+
+Каждый блок: своё состояние, init, selftest, вердикт. Радио и SPI шина - только через ядро.
+
+## Версия
+
+v0.12.1 - фикс CC1101 (убран флаг --allow-multiple-definition), RF RECORD с RSSI порогом.
