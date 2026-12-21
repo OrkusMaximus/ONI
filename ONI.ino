@@ -5,10 +5,10 @@
  *  - радио и SPI-шина — только через явные точки ядра (b_bus: арбитр HSPI);
  *  - UI-строки — через T(en,ru) (фундамент RU).
  *
- * Пины (канон F NUserSetup.h.txt от 20:54 17.12; MISO разделён по модулям):
- *   VSPI TFT: SCLK18 MOSI23 CS5 DC17 RST16 (MISO не паять)
- *   HSPI:     SCK14 MOSI13; MISO: CC1101=12, SD=27 (арбитр b_bus.h
- *             перенастраивает хост под владельца); CC1101 CSN21 GDO0-4 GDO2-35
+ * Пины (канон ForONI.txt = MARADER.ino, фактический монтаж 21.12.2026):
+ *   VSPI TFT: SCLK18 MOSI23 CS22 DC26 RST16 (MISO19 общий с CC1101, TFT write-only)
+ *   VSPI CC1101: SCK18 MISO19 MOSI23 CSN5 GDO0-4 GDO2-35
+ *   HSPI SD: SCK14 MOSI13 MISO17 CS15
  *   EC11:     S1=25 S2=33 KEY=32 (фактический монтаж)
  *
  * v0.5.0: двухуровневое меню WIFI/BLE/RF/SETTINGS; SCAN-список AP на экране,
@@ -39,7 +39,7 @@
 #include "blocks/b_settings.h"
 #include "blocks/b_web.h"
 
-#define FWVER "ONI kernel v0.12.0"
+#define FWVER "ONI kernel v0.12.1"
 #define ONI_DIAG 0   // 1 = серийный дамп пинов/heap каждую секунду (отладка)
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -197,18 +197,18 @@ void setup() {
   delay(200);
   logf("BOOTMARK %s", FWVER);
 
-  SPI.begin(TFT_SCLK, TFT_MISO, TFT_MOSI); // VSPI: TFT + CC1101 (MISO общий, TFT write-only)
+  SPI.begin(TFT_SCLK, TFT_MISO, TFT_MOSI, TFT_CS); // VSPI: TFT + CC1101 (CS=22 TFT, CSN=5 CC1101)
   gfxInit();
   enc.init();
   busInit();
 
-  wfInit();
   sdInit();
+#if USE_CC1101
+  ccInit();   // до wfInit/bleInit — как в MARADER.ino (эталон)
+#endif
+  wfInit();
 #if USE_BLE
   bleInit();
-#endif
-#if USE_CC1101
-  ccInit();
 #endif
   stInit();
 

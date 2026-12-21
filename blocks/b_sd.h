@@ -22,9 +22,10 @@ static void sdMkdirs() {
 }
 
 // Монтирование всегда через арбитр: шина взята, владелец 'S'.
+// 1 МГц — как в MARADER.ino (эталон). 4/10 МГц маргинальны на длинных проводах.
 static bool sdMount() {
   if (!busTake('S')) return false;
-  return SD.begin(SD_CS, hspi, 10000000);
+  return SD.begin(SD_CS, hspi, 1000000);
 }
 static void sdUnmount() { SD.end(); busGive('S'); }
 

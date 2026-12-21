@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.12.1] - 2026-12-21
+### Исправлено
+- КРИТИЧНО: CC1101 не отвечал (PN=0x00 V=0x00, RF → CC1101 TEST = FAIL). Корень: флаг линковки `-Wl,--allow-multiple-definition` в сборке ломал инициализацию SmartRC-CC1101 — библиотека получала некорректное состояние, VERSION-регистр читался как 0x00. Убран из сборки: ONI v0.12.x компилируется чисто без него. Доказано controlled-экспериментами: MARADER.ino без флага работает, с флагом — SPI FAIL; тот же код в ONI без флага даёт `PN=0x00 V1=0x14 V2=0x14 ok=1`.
+- b_cc1101.h: инициализация без `Init()` (он делает `SPI.begin` заново и ломает VSPI, уже настроенный для TFT): `setSpiPin` + `pinMode(GDO0, INPUT)` + `setGDO0`, ручной SRES через `SpiStrobe(0x30)` и чтение `SpiReadStatus(0x30/0x31)`. Критерий ok = стабильное чтение и VERSION в 0x04/0x14/0x03.
+- b_bus.h: `hspi.begin(SD_SCK, SD_MISO, SD_MOSI, SD_CS)` — hardware CS=15, как в эталоне.
+- b_sd.h: `SD.begin(SD_CS, hspi, 1000000)` — 1 МГц как в MARADER (эталон).
+- ONI.ino: чистый setup() без отладочных diag-блоков; порядок `SPI.begin → gfxInit → enc.init → busInit → sdInit → ccInit → wfInit → bleInit → stInit`.
+
+### Проверено
+- Сборка v0.12.1: 1162321 байт (36% flash), globals 73264 (22% RAM). Прошивка на железе: `Hash of data verified`, serial: `[sd] init ok=1`, `[cc1101] PN=0x00 V1=0x14 V2=0x14 stable ok=1`, `[ble] init ok`.
+- Разбор ошибки с доказательной таблицей экспериментов: `ONI/ONI-CC1101-fix-razbor.md` (ShareF).
+
 ## [0.11.3] - 2026-12-18
 ### Добавлено
 - WEB MODE: HTTP-сервер для скачивания файлов с SD карты. AP режим ONI-web (192.168.4.1) с паролем из настроек NVS (по умолчанию `oni12345`), файловый браузер (корень + подпапки), скачивание по HTTP. Меню SETTINGS → WEB MODE, выход long press.

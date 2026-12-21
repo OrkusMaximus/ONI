@@ -69,10 +69,10 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 
 - ESP32-WROOM-32, 4MB flash, `PartitionScheme=huge_app`
 - TFT ST7735S 80x160, CC1101, SD, EC11 энкодер (nRF24 вне сборки)
-- VSPI: SCLK18 MOSI23, TFT CS5 DC17 RST16 (MISO не паять)
-- HSPI: SCK14 MOSI13; **MISO разделён по модулям: CC1101 = 12, SD = 27**. Арбитр перенастраивает SPI-хост под владельца (`end`/`begin` с нужным MISO) — у SPI-хоста ровно один MISO. CC1101 CSN21 GDO0-4 GDO2-35; SD CS26
+- VSPI (общая, TFT + CC1101): SCK=18 MOSI=23 MISO=19; TFT CS=22 DC=26 RST=16 (write-only, MISO не читает); CC1101 CSN=5 GDO0=4 GDO2=35
+- HSPI (отдельная, SD): SCK=14 MOSI=13 MISO=17 CS=15
 - EC11: S1=25 S2=33 KEY=32
-- Boot-strap пины (0/2/12/15) под функции не используются, кроме CC1101 MISO=12 (вход, нагрузка на загрузку не влияет)
+- Резерв под второй CC1101: CS=21 GDO0=35 GDO2=36 (не занимать)
 
 ## Build
 
@@ -80,5 +80,7 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app"
 arduino-cli upload  --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app" --port /dev/ttyUSB0
 ```
+
+ВАЖНО: не добавлять `--build-property 'build.extra_flags=-Wl,--allow-multiple-definition'` — этот флаг ломает инициализацию CC1101 (VERSION-регистр читается как 0x00). ONI собирается без него.
 
 Serial-лог: 115200. ROM-загрузчик печатает на 74880 — для снятия boot-лога нужен сброс после открытия порта на 115200.
