@@ -60,3 +60,92 @@ static void sdSelftest() {
 
 static bool sdBeginWork() { return sdOk && sdMount(); }
 static void sdEndWork()   { sdUnmount(); }
+
+// Recursive wipe: remove every file and dir, then restore the tree.
+static void sdWipeRecurse(const char* path, int* nf, int* nd) {
+  File d = SD.open(path);
+  if (!d) return;
+  char names[32][48];
+  bool isdir[32];
+  int n = 0;
+  File f;
+  while ((f = d.openNextFile()) && n < 32) {
+    bool dir = f.isDirectory();
+    snprintf(names[n], 48, "%s", f.name());
+    isdir[n] = dir;
+    n++;
+    f.close();
+  }
+  d.close();
+  for (int i = 0; i < n; i++) {
+    if (isdir[i]) {
+      sdWipeRecurse(names[i], nf, nd);
+      (*nd)++;
+      SD.remove(names[i]);
+    } else {
+      SD.remove(names[i]);
+      (*nf)++;
+    }
+  }
+}
+
+// Serial boot command "wipe": headless wipe without the encoder.
+static void sdWipeBoot() {
+  if (!sdOk) { logf("[wipe] sd FAIL"); return; }
+  if (!sdBeginWork()) { logf("[wipe] mount FAIL"); return; }
+  int nf = 0, nd = 0;
+  sdWipeRecurse("/", &nf, &nd);
+  sdMkdirs();
+  sdEndWork();
+  logf("[wipe] done files=%d dirs=%d", nf, nd);
+}
+
+// Serial boot command "sdinfo": mount diagnostics (card type/size).
+static void sdInfoBoot() {
+  if (!busTake('S')) { logf("[sdinfo] bus busy"); return; }
+  for (uint32_t hz = 1000000; hz >= 100000; hz /= 4) {
+    bool ok = SD.begin(SD_CS, hspi, hz);
+    logf("[sdinfo] begin@%lu=%d type=%d size=%luKB",
+         (unsigned long)hz, ok, (int)SD.cardType(),
+         (unsigned long)(SD.cardSize() / 512));
+    if (ok) break;
+    SD.end();
+  }
+  SD.end();
+  busGive('S');
+}
+
+// Serial boot command "sdpin": raw SPI probe (80 clocks + CMD0) and MISO levels.
+static void sdPinsBoot() {
+  if (!busTake('S')) { logf("[sdpin] bus busy"); return; }
+  SPISettings set(400000, MSBFIRST, SPI_MODE0);
+  digitalWrite(SD_CS, HIGH);
+  int misoHi = digitalRead(SD_MISO);
+  hspi.beginTransaction(set);
+  for (int i = 0; i < 10; i++) hspi.transfer(0xFF); // 80 idle clocks
+  digitalWrite(SD_CS, LOW);
+  hspi.transfer(0x40); // CMD0
+  hspi.transfer(0); hspi.transfer(0); hspi.transfer(0); hspi.transfer(0x95);
+  uint8_t r0 = hspi.transfer(0xFF);
+  hspi.endTransaction();
+  digitalWrite(SD_CS, HIGH);
+  int misoLo = digitalRead(SD_MISO);
+  logf("[sdpin] CS=%d MISO hi=%d lo=%d CMD0=0x%02X (0x01=card alive)",
+       SD_CS, misoHi, misoLo, r0);
+  busGive('S');
+}
+
+static void sdWipeView() {
+  gfxHeader("SD WIPE");
+  if (!sdOk) { gfxRowAt(24, TFT_RED, "SD FAIL"); gfxHint("click=back"); return; }
+  if (!sdBeginWork()) { gfxRowAt(24, TFT_RED, "mount FAIL"); gfxHint("click=back"); return; }
+  int nf = 0, nd = 0;
+  sdWipeRecurse("/", &nf, &nd);
+  sdMkdirs();
+  sdEndWork();
+  gfxRowAt(24, TFT_GREEN, "removed: %d files", nf);
+  gfxRowAt(34, TFT_GREEN, "removed: %d dirs", nd);
+  gfxRowAt(44, TFT_SILVER, "tree restored");
+  gfxHint("click=back");
+  logf("[sd] wipe files=%d dirs=%d", nf, nd);
+}

@@ -51,8 +51,19 @@ static void gfxStatus(const char* fmt, ...) {
   if (strcmp(b, s_statusLast) == 0) return;
   strcpy(s_statusLast, b);
   tft.setTextFont(1);
-  tft.fillRect(0, GFX_STATUS_Y, 160, 9, TFT_BLACK);
+  tft.fillRect(0, 63, 160, 13, TFT_BLACK);
   tft.setTextColor(TFT_YELLOW);
+  tft.setCursor(0, GFX_STATUS_Y);
+  tft.print(b);
+}
+
+// Control hints in the bottom bar (silver). Same band as gfxStatus.
+static void gfxHint(const char* fmt, ...) {
+  va_list ap; char b[48];
+  va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
+  tft.setTextFont(1);
+  tft.fillRect(0, 63, 160, 13, TFT_BLACK);
+  tft.setTextColor(TFT_SILVER);
   tft.setCursor(0, GFX_STATUS_Y);
   tft.print(b);
 }
@@ -85,6 +96,7 @@ static void gfxBig(int y, uint8_t scale, uint16_t color, const char* fmt, ...) {
 static void gfxRow(bool ok, const char* fmt, ...) {
   va_list ap; char b[64];
   va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
+  tft.fillRect(0, gfxY, 160, 10, TFT_BLACK);
   tft.setTextFont(1);                 // GLCD 6x8
   tft.setTextColor(ok ? TFT_GREEN : TFT_RED);
   tft.setCursor(0, gfxY);
@@ -92,6 +104,7 @@ static void gfxRow(bool ok, const char* fmt, ...) {
   gfxY += 10;
 }
 static void gfxNote(const char* txt) {
+  tft.fillRect(0, gfxY, 160, 10, TFT_BLACK);
   tft.setTextFont(1);
   tft.setTextColor(TFT_SILVER);
   tft.setCursor(0, gfxY);

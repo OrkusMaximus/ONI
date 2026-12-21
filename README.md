@@ -31,8 +31,8 @@ ESP32-WROOM32 платформа для атаки на BLE, Wi-Fi и часто
 
 ## Функции - RF (CC1101)
 
-- `RECORD` - RSSI монитор + захват GDO0 (async OOK). Клик = старт/стоп записи. Long press = выход. Выбор порога энкодером. Файлы на `/rf/captures/`.
-- `PLAYBACK` - воспроизведение последнего принятого пакета из RAM или SD.
+- `RECORD` - RSSI монитор + захват GDO0 (async OOK). Клик = старт/стоп записи. Long press = выход. Выбор порога энкодером. Файлы формата CAP v2 на `/rf/captures/sig_NNNNN.txt`.
+- `PLAYBACK` - воспроизведение захватов с SD: выбор файла энкодером (по умолчанию последний), клик = старт. Реплей edge-данных на GDO0 (async OOK). Long press = стоп/выход.
 - `SWEEP CH0-8` - перебор каналов 433.92 МГц короткими преамбулами (проверка TRX тракта).
 - `CC1101 TEST` - самотест CC1101: уровни MISO, версия, состояния TX/RX.
 
@@ -41,6 +41,7 @@ ESP32-WROOM32 платформа для атаки на BLE, Wi-Fi и часто
 - `WEB MODE` - AP режим ONI-web, HTTP сервер, файловый браузер, скачивание с SD.
 - `SYSTEM INFO` - статус системы, heap, версия.
 - `FILE BROWSER` - браузер SD: обход каталогов, размеры, предпросмотр текста.
+- `SD WIPE` - полная зачистка SD карты (файлы + каталоги) с восстановлением дерева.
 - `SELFTEST ALL` - запуск всех самотестов: CC1101, SD, WIFI.
 - `ABOUT` - экран о программе.
 
@@ -80,7 +81,7 @@ arduino-cli upload  --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app" --port /
 
 ## Версия
 
-v0.12.1 - фикс CC1101 (убран флаг --allow-multiple-definition), RF RECORD с RSSI порогом.
+v0.13.0 - SD WIPE, единый формат захвата CAP v2 (record+playback), выбор файла при воспроизведении, нижняя панель подсказок, фикс наложения текста в RF RECORD.
 
 ---
 
@@ -116,8 +117,8 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 
 ## Features - RF (CC1101)
 
-- `RECORD` - RSSI monitor + GDO0 capture (async OOK). Click = start/stop recording. Long press = exit. Threshold selection by encoder. Files on `/rf/captures/`.
-- `PLAYBACK` - playback last received packet from RAM or SD.
+- `RECORD` - RSSI monitor + GDO0 capture (async OOK). Click = start/stop recording. Long press = exit. Threshold selection by encoder. CAP v2 files on `/rf/captures/sig_NNNNN.txt`.
+- `PLAYBACK` - replay captures from SD: file selection by encoder (last by default), click = start. Edge data replay on GDO0 (async OOK). Long press = stop/exit.
 - `SWEEP CH0-8` - channel sweep 433.92 MHz with short preambles (TRX path check).
 - `CC1101 TEST` - CC1101 selftest: MISO levels, version, TX/RX states.
 
@@ -126,6 +127,7 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 - `WEB MODE` - AP mode ONI-web, HTTP server, file browser, download from SD.
 - `SYSTEM INFO` - system status, heap, version.
 - `FILE BROWSER` - SD file browser: directory traversal, sizes, text preview.
+- `SD WIPE` - full SD wipe (files + dirs) with tree restore.
 - `SELFTEST ALL` - run all selftests: CC1101, SD, WIFI.
 - `ABOUT` - about screen.
 
@@ -165,4 +167,4 @@ Each block: own state, init, selftest, verdict. Radio and SPI bus - only via cor
 
 ## Version
 
-v0.12.1 - CC1101 fix (removed --allow-multiple-definition flag), RF RECORD with RSSI threshold.
+v0.13.0 - SD WIPE, unified CAP v2 capture format (record+playback), file selection on playback, bottom hint bar, RF RECORD text overlap fix.

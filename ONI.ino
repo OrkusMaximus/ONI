@@ -22,7 +22,7 @@
 #include "blocks/b_settings.h"
 #include "blocks/b_web.h"
 
-#define FWVER "ONI kernel v0.12.1"
+#define FWVER "ONI kernel v0.13.0"
 #define ONI_DIAG 0
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -73,6 +73,7 @@ static MenuItem M_SET[] = {
   { "WEB MODE",     webMode,        IC_FILE },
   { "SYSTEM INFO",  stSystemInfo, IC_INFO },
   { "FILE BROWSER", stFileBrowser, IC_FOLDER },
+  { "SD WIPE",      sdWipeView,    IC_SD },
   { "SELFTEST ALL", nullptr,      IC_CHECK },
   { "ABOUT",        stAbout,      IC_ABOUT },
 };
@@ -93,36 +94,37 @@ static void runAll() {
 #endif
   sdSelftest();
   wfSelftest();
-  tft.setTextFont(1);
-  tft.setTextColor(TFT_YELLOW);
-  tft.setCursor(0, gfxY + 2);
-  char sum[64]; sum[0] = 0;
+  gfxClearScreen();
+  gfxHeader("TEST ALL");
 #if USE_CC1101
-  strncat(sum, "CC ", 63); strncat(sum, ccVerdict, 63); strncat(sum, " ", 63);
+  gfxRowAt(24, TFT_YELLOW, "CC1101 %s", ccVerdict);
+  logf("[poly] CC %s", ccVerdict);
 #endif
-  strncat(sum, "SD ", 63); strncat(sum, sdVerdict, 63);
-  strncat(sum, " WF ", 63); strncat(sum, wfVerdict, 63);
-  tft.printf("ALL: %s", sum);
-  logf("[poly] %s", sum);
+  gfxRowAt(34, TFT_YELLOW, "SD %s", sdVerdict);
+  logf("[poly] SD %s", sdVerdict);
+  gfxRowAt(44, TFT_YELLOW, "WIFI %s", wfVerdict);
+  logf("[poly] WF %s", wfVerdict);
 }
 
 static void drawCard(const char* title, const uint8_t* const* icons,
                      const char* const* labels, int n, int selIdx,
                      const char* hint) {
   gfxClearScreen();
-  tft.setTextFont(1);
+  tft.setTextFont(2);
   tft.setTextColor(TFT_CYAN);
   tft.setCursor(0, 0);
   tft.print(title);
-  int scale = 3, iw = 16 * scale;
-  gfxIcon(icons[selIdx], (160 - iw) / 2, 8, scale, TFT_CYAN);
+  tft.drawFastHLine(0, 16, 160, TFT_CYAN);
+  int scale = 2, iw = 16 * scale;
+  gfxIcon(icons[selIdx], (160 - iw) / 2, 21, scale, TFT_CYAN);
   const char* lb = labels[selIdx];
   tft.setTextFont(2);
   tft.setTextColor(TFT_YELLOW);
   int w = tft.textWidth(lb);
-  tft.setCursor(w > 160 ? 0 : (160 - w) / 2, 56);
+  tft.setCursor(w > 160 ? 0 : (160 - w) / 2, 55);
   tft.print(lb);
   tft.setTextFont(1);
+  tft.fillRect(0, 71, 160, 9, TFT_BLACK);
   tft.setTextColor(TFT_SILVER);
   tft.setCursor(0, 72);
   tft.printf("%d/%d  %s", selIdx + 1, n, hint);
@@ -153,17 +155,35 @@ static void activateSub() {
   if (!it.fn) {
     runAll();
     scr = SCR_RUN; runRet = SCR_MENU_SUB;
-    tft.setTextFont(1); tft.setTextColor(TFT_SILVER);
-    tft.setCursor(0, gfxY + 2);
-    tft.print("click=back");
+    gfxHint("click=back");
     return;
   }
   it.fn();
   scr = SCR_RUN; runRet = SCR_MENU_SUB;
-  tft.setTextFont(1);
-  tft.setTextColor(TFT_SILVER);
-  tft.setCursor(0, gfxY + 2);
-  tft.print("click=back");
+  gfxHint("click=back");
+}
+
+// Boot serial commands (3s window after reset): "wipe" = headless SD wipe.
+static void bootSerialCmd() {
+  uint32_t t0 = millis();
+  char cmd[16];
+  int ci = 0;
+  while (millis() - t0 < 3000) {
+    while (Serial.available() > 0) {
+      char c = (char)Serial.read();
+      if (c == '\n' || c == '\r') {
+        cmd[ci] = 0;
+        if (ci > 0) {
+          logf("[cmd] %s", cmd);
+          if (!strcmp(cmd, "wipe")) sdWipeBoot();
+          if (!strcmp(cmd, "sdinfo")) sdInfoBoot();
+          if (!strcmp(cmd, "sdpin")) sdPinsBoot();
+        }
+        ci = 0;
+      } else if (ci < (int)sizeof(cmd) - 1) cmd[ci++] = c;
+    }
+    delay(2);
+  }
 }
 
 void setup() {
@@ -186,6 +206,7 @@ void setup() {
 #endif
   stInit();
 
+  bootSerialCmd();
   drawMain();
 }
 
@@ -209,7 +230,10 @@ void loop() {
   if (scr == SCR_MENU_MAIN) {
     if (d) { sec = ((sec + d) % SEC_N + SEC_N) % SEC_N; drawMain(); }
     if (ev == 1) enterSection();
-    else if (ev == 2) { runAll(); scr = SCR_RUN; runRet = SCR_MENU_MAIN; }
+    else if (ev == 2) {
+      runAll(); scr = SCR_RUN; runRet = SCR_MENU_MAIN;
+      gfxHint("click=back");
+    }
   } else if (scr == SCR_MENU_SUB) {
     Section& s = SECS[sec];
     if (d) { s.sel = ((s.sel + d) % s.n + s.n) % s.n; drawSub(); }
