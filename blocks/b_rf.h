@@ -99,6 +99,10 @@ static void rfRecord() {
   ELECHOUSE_cc1101.SetRx();
   delay(20);
 
+  gfxRowAt(20, TFT_CYAN, "THRESH: -60 dBm");
+  gfxRowAt(50, TFT_RED, "STOPPED");
+  gfxNote("click=start  long=exit");
+
   int threshold = -60;  // порог dBm
   bool recording = false;  // флаг записи
   float lastRssi = -200.0, maxRssi = -200.0;
