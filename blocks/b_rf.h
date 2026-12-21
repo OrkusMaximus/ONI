@@ -25,53 +25,132 @@ static int rfCapCount() {
   return n;
 }
 
-// ---------- 1. Запись сигнала (пакеты с RX FIFO) ----------
+// ---------- 1. Запись сигнала: RSSI-монитор + захват GDO0 (асинхронный OOK) ----------
+// Порог записи выбирается энкодером (клик — старт/старт-стоп, long — выход в меню).
+#define RF_RSSI_MIN      -90.0
+#define RF_RSSI_RELEASE  -70.0
+#define RF_SAVE_COOLDOWN 300
+#define RF_SCAN_MS       100
+#define RF_CAP_MAX_EDGES 512
+#define RF_CAP_MAX_MS    200
+#define RF_GDO0_TIMEOUT  5000
+
+static uint8_t s_rfEdgeLevel[RF_CAP_MAX_EDGES];
+static uint16_t s_rfEdgeDur[RF_CAP_MAX_EDGES];
+static uint16_t s_rfEdgeCount = 0;
+
+static void rfCaptureGDO0() {
+  s_rfEdgeCount = 0;
+  uint32_t start = millis();
+  uint32_t lastEdgeUs = micros();
+  uint8_t lastLevel = digitalRead(CC1101_GDO0);
+
+  while (millis() - start < RF_CAP_MAX_MS) {
+    uint8_t lvl = digitalRead(CC1101_GDO0);
+    if (lvl != lastLevel) {
+      uint32_t now = micros();
+      uint32_t dur = now - lastEdgeUs;
+      if (s_rfEdgeCount < RF_CAP_MAX_EDGES) {
+        s_rfEdgeLevel[s_rfEdgeCount] = lvl;
+        s_rfEdgeDur[s_rfEdgeCount] = (dur > 65535) ? 65535 : (uint16_t)dur;
+        s_rfEdgeCount++;
+      }
+      lastEdgeUs = now;
+      lastLevel = lvl;
+    }
+    if (s_rfEdgeCount > 0 && (micros() - lastEdgeUs) > RF_GDO0_TIMEOUT) break;
+  }
+  logf("[rf] CAPTURE edges=%u", s_rfEdgeCount);
+}
+
+static void rfSaveToFile(float rssi) {
+  if (!sdReady()) return;
+  if (!sdBeginWork()) return;
+
+  char path[64];
+  int idx = rfCapCount();
+  snprintf(path, sizeof path, "/rf/captures/sig_%05d.txt", idx);
+  File f = SD.open(path, FILE_WRITE);
+  if (!f) { sdEndWork(); return; }
+
+  f.println("=== CC1101 SIGNAL (async serial) ===");
+  f.printf("time_ms: %lu\n", (unsigned long)millis());
+  f.printf("rssi_dbm: %.1f\n", rssi);
+  f.printf("edges: %u\n", s_rfEdgeCount);
+  f.println("idx,level,dur_us");
+  for (uint16_t i = 0; i < s_rfEdgeCount; i++) {
+    f.printf("%u,%u,%u\n", i, s_rfEdgeLevel[i], s_rfEdgeDur[i]);
+  }
+  f.close();
+  sdEndWork();
+  logf("[rf] saved %s rssi=%.1f edges=%u", path, rssi, s_rfEdgeCount);
+}
+
 static void rfRecord() {
   gfxHeader("RF RECORD");
   if (!ccReady()) { gfxNote("CC1101 FAIL"); return; }
   if (!busTake('C')) { gfxNote("bus busy"); return; }
+
+  // Настройка: асинхронный OOK, 433.92 МГц
   ELECHOUSE_cc1101.setModulation(2);
   ELECHOUSE_cc1101.setMHZ(RF_MHZ);
+  ELECHOUSE_cc1101.setSyncMode(0);
+  ELECHOUSE_cc1101.setPktFormat(3);
   ELECHOUSE_cc1101.SetRx();
-  gfxNote("listening 433.92 long=stop");
+  delay(20);
+
+  int threshold = -60;  // начальный порог dBm
+  float lastRssi = -200.0, maxRssi = -200.0;
+  bool aboveThresh = false;
+  uint32_t lastSaveMs = 0;
+  int savedCount = 0;
+  uint32_t lastScan = 0;
+
   wfBeginBusy();
-  int pkts = 0;
-  uint8_t buf[64];
   while (wfBusy && !wfStopRequested()) {
-    if (ELECHOUSE_cc1101.CheckReceiveFlag() > 0) {
-      int n = ELECHOUSE_cc1101.ReceiveData(buf);
-      if (n > 0) {
-        pkts++;
-        memcpy((void*)s_rfLast, buf, n > 64 ? 64 : n);
-        s_rfLastLen = n > 64 ? 64 : n;
-        gfxStatus("pkts=%d len=%d", pkts, n);
-        // Захват пишем СРАЗУ: арбитр не допускает вложенного владения,
-        // поэтому на время SD отпускаем шину 'C' и берём её снова.
-        if (s_rfLastLen > 0 && sdBeginWork()) {
-          char path[64];
-          int idx = rfCapCount();
-          snprintf(path, sizeof path, "/rf/captures/cap_%03d.raw", idx % 1000);
-          if (SD.exists(path)) snprintf(path, sizeof path, "/rf/captures/cap_x%03d.raw", idx % 1000);
-          File f = SD.open(path, FILE_WRITE);
-          if (f) {
-            uint32_t hz = (uint32_t)(RF_MHZ * 1000000UL);
-            uint16_t br = 0, ln = s_rfLastLen;
-            f.write((uint8_t*)&hz, 4); f.write((uint8_t*)&br, 2); f.write((uint8_t*)&ln, 2);
-            f.write(s_rfLast, s_rfLastLen);
-            f.close();
-            logf("[rf] saved %s len=%d", path, s_rfLastLen);
-            gfxStatus("pkts=%d saved %s", pkts, path + 13);
-          }
-          sdEndWork();
-        }
+    int d = enc.ticks();
+    int ev = enc.poll();
+
+    // Энкодер: выбор порога, клик — старт/стоп записи, long — выход
+    if (d) {
+      threshold += d;
+      if (threshold > -20) threshold = -20;
+      if (threshold < -100) threshold = -100;
+      gfxRowAt(20, TFT_CYAN, "THRESH: %d dBm", threshold);
+    }
+    if (ev == 2) break;  // long press = выход
+
+    // Опрос RSSI каждые RF_SCAN_MS
+    if (millis() - lastScan >= RF_SCAN_MS) {
+      lastScan = millis();
+      float rssi = ELECHOUSE_cc1101.getRssi();
+      lastRssi = rssi;
+      if (rssi > maxRssi) maxRssi = rssi;
+
+      gfxRowAt(30, rssi > threshold ? TFT_RED : TFT_WHITE, "RSSI: %.1f dBm", rssi);
+      gfxRowAt(40, TFT_SILVER, "SAVED: %d  MAX: %.1f", savedCount, maxRssi);
+
+      // Автозапись при превышении порога
+      bool saveNow = (rssi > threshold && !aboveThresh &&
+                      (millis() - lastSaveMs > RF_SAVE_COOLDOWN));
+      if (saveNow) {
+        rfCaptureGDO0();
+        rfSaveToFile(rssi);
+        savedCount++;
+        lastSaveMs = millis();
+        gfxRowAt(50, TFT_GREEN, "SAVED #%d edges=%u", savedCount, s_rfEdgeCount);
       }
+
+      if (rssi > threshold) aboveThresh = true;
+      else if (rssi < RF_RSSI_RELEASE) aboveThresh = false;
     }
     delay(2);
   }
-  ELECHOUSE_cc1101.SpiStrobe(0x39);
+
+  ELECHOUSE_cc1101.SpiStrobe(0x39);  // SIDLE
   wfEndBusy();
   busGive('C');
-  gfxNote("STOP: captures on /rf/captures");
+  gfxNote("STOP: files on /rf/captures");
 }
 
 // ---------- 2. Воспроизведение: RAM-буфер (последняя запись) или SD-файл ----------
