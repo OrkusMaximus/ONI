@@ -99,7 +99,8 @@ static void rfRecord() {
   ELECHOUSE_cc1101.SetRx();
   delay(20);
 
-  int threshold = -60;  // начальный порог dBm
+  int threshold = -60;  // порог dBm
+  bool recording = false;  // флаг записи
   float lastRssi = -200.0, maxRssi = -200.0;
   bool aboveThresh = false;
   uint32_t lastSaveMs = 0;
@@ -107,18 +108,26 @@ static void rfRecord() {
   uint32_t lastScan = 0;
 
   wfBeginBusy();
-  while (wfBusy && !wfStopRequested()) {
+  while (wfBusy) {
     int d = enc.ticks();
     int ev = enc.poll();
 
-    // Энкодер: выбор порога, клик — старт/стоп записи, long — выход
+    // Энкодер: выбор порога
     if (d) {
       threshold += d;
       if (threshold > -20) threshold = -20;
       if (threshold < -100) threshold = -100;
       gfxRowAt(20, TFT_CYAN, "THRESH: %d dBm", threshold);
     }
-    if (ev == 2) break;  // long press = выход
+
+    // Клик: start/stop записи
+    if (ev == 1) {
+      recording = !recording;
+      gfxRowAt(50, recording ? TFT_GREEN : TFT_RED, recording ? "RECORDING" : "STOPPED");
+    }
+
+    // Long press: немедленный стоп + выход
+    if (ev == 2) break;
 
     // Опрос RSSI каждые RF_SCAN_MS
     if (millis() - lastScan >= RF_SCAN_MS) {
@@ -130,8 +139,8 @@ static void rfRecord() {
       gfxRowAt(30, rssi > threshold ? TFT_RED : TFT_WHITE, "RSSI: %.1f dBm", rssi);
       gfxRowAt(40, TFT_SILVER, "SAVED: %d  MAX: %.1f", savedCount, maxRssi);
 
-      // Автозапись при превышении порога
-      bool saveNow = (rssi > threshold && !aboveThresh &&
+      // Запись при превышении порога (только если recording=true)
+      bool saveNow = (recording && rssi > threshold && !aboveThresh &&
                       (millis() - lastSaveMs > RF_SAVE_COOLDOWN));
       if (saveNow) {
         rfCaptureGDO0();
@@ -150,7 +159,7 @@ static void rfRecord() {
   ELECHOUSE_cc1101.SpiStrobe(0x39);  // SIDLE
   wfEndBusy();
   busGive('C');
-  gfxNote("STOP: files on /rf/captures");
+  gfxNote("EXIT: files on /rf/captures");
 }
 
 // ---------- 2. Воспроизведение: RAM-буфер (последняя запись) или SD-файл ----------
