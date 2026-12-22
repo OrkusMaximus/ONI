@@ -91,7 +91,7 @@ static const char* bleVendor(uint16_t cid) {
 static void bleAnalyzer() {
   gfxHeader("BLE ANALYZER");
   if (!bleStart()) { gfxNote("scan FAIL"); bleOk = false; snprintf(bleVerdict, 8, "FAIL"); return; }
-  tft.setTextFont(1); tft.setTextColor(TFT_SILVER); tft.setCursor(0, 72);
+  tft.setTextFont(1); tft.setTextColor(MAEL_INDIGO); tft.setCursor(0, 72);
   tft.print("passive scan  long=stop");
   bleBeginBusy();
   uint32_t lastDraw = 0, lastAdv = 0, shown = 0xFFFFFFFF;
@@ -99,15 +99,15 @@ static void bleAnalyzer() {
     if (millis() - lastDraw >= 500) {
       uint32_t rate = (s_bleAdv - lastAdv) * 2;
       lastAdv = s_bleAdv;
-      if (rate != shown) { gfxBig(20, 2, TFT_YELLOW, "%lu adv/s", rate); shown = rate; }
-      gfxRowAt(52, TFT_SILVER, "devices=%d", s_bleN);
+      if (rate != shown) { gfxBig(20, 2, MAEL_INDIGO2, "%lu adv/s", rate); shown = rate; }
+      gfxRowAt(52, MAEL_INDIGO, "devices=%d", s_bleN);
       if (s_bleN > 0) {
         int i = s_bleN - 1;
         char nm[10];
         snprintf(nm, 10, "%s", s_ble[i].name[0] ? s_ble[i].name : bleVendor(s_ble[i].cid));
-        gfxRowAt(62, TFT_WHITE, "last: %-9s%4d", nm, s_ble[i].rssi);
+        gfxRowAt(62, MAEL_TEXT, "last: %-9s%4d", nm, s_ble[i].rssi);
       } else {
-        gfxRowAt(62, TFT_BLACK, " ");
+        gfxRowAt(62, MAEL_BG, " ");
       }
       lastDraw = millis();
     }
@@ -123,7 +123,7 @@ static void bleAnalyzer() {
 static void bleFindMySniff() {
   gfxHeader("BLE FINDMY: Apple");
   if (!bleStart()) { gfxNote("scan FAIL"); bleOk = false; snprintf(bleVerdict, 8, "FAIL"); return; }
-  tft.setTextFont(1); tft.setTextColor(TFT_SILVER); tft.setCursor(0, 72);
+  tft.setTextFont(1); tft.setTextColor(MAEL_INDIGO); tft.setCursor(0, 72);
   tft.print("company 0x004C  long=stop");
   bleBeginBusy();
   uint32_t apple = 0, lastApple = 0, lastDraw = 0, shown = 0xFFFFFFFF;
@@ -131,8 +131,8 @@ static void bleFindMySniff() {
     for (int i = 0; i < s_bleN; i++)
       if (s_ble[i].cid == 0x004C && !s_ble[i].counted) { s_ble[i].counted = 1; apple++; }
     if (millis() - lastDraw >= 500) {
-      if (apple != shown) { gfxBig(20, 2, TFT_YELLOW, "%lu apple", apple); shown = apple; }
-      gfxRowAt(52, TFT_SILVER, "dev=%d  new/0.5s=%lu", s_bleN, apple - lastApple);
+      if (apple != shown) { gfxBig(20, 2, MAEL_INDIGO2, "%lu apple", apple); shown = apple; }
+      gfxRowAt(52, MAEL_INDIGO, "dev=%d  new/0.5s=%lu", s_bleN, apple - lastApple);
       lastApple = apple;
       lastDraw = millis();
     }

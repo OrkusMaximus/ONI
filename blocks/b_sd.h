@@ -137,15 +137,15 @@ static void sdPinsBoot() {
 
 static void sdWipeView() {
   gfxHeader("SD WIPE");
-  if (!sdOk) { gfxRowAt(24, TFT_RED, "SD FAIL"); gfxHint("click=back"); return; }
-  if (!sdBeginWork()) { gfxRowAt(24, TFT_RED, "mount FAIL"); gfxHint("click=back"); return; }
+  if (!sdOk) { gfxRowAt(24, MAEL_RED, "SD FAIL"); gfxHint("click=back"); return; }
+  if (!sdBeginWork()) { gfxRowAt(24, MAEL_RED, "mount FAIL"); gfxHint("click=back"); return; }
   int nf = 0, nd = 0;
   sdWipeRecurse("/", &nf, &nd);
   sdMkdirs();
   sdEndWork();
-  gfxRowAt(24, TFT_GREEN, "removed: %d files", nf);
-  gfxRowAt(34, TFT_GREEN, "removed: %d dirs", nd);
-  gfxRowAt(44, TFT_SILVER, "tree restored");
+  gfxRowAt(24, MAEL_INDIGO2, "removed: %d files", nf);
+  gfxRowAt(34, MAEL_INDIGO2, "removed: %d dirs", nd);
+  gfxRowAt(44, MAEL_INDIGO, "tree restored");
   gfxHint("click=back");
   logf("[sd] wipe files=%d dirs=%d", nf, nd);
 }

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.14.0] - 2026-12-22
+### Добавлено
+- Палитра Maelstrom (алый + индиго, фон #06030c) вместо стандартных констант TFT_eSPI. Единые определения MAEL_BG/MAEL_RED/MAEL_INDIGO/MAEL_INDIGO2/MAEL_TEXT в b_gfx.h; все блоки и web-интерфейс перекрашены под неё.
+- Boot-splash при загрузке: баннер «▓▒░ MAELSTROM ░▒▓» (блочное заполнение рисуется процедурно — шрифт GLCD эти символы не содержит), задержка 1.8 с, затем очистка экрана и загрузка интерфейса.
+
+### Исправлено
+- Инверсия TFT: в User_Setup.h библиотеки TFT_eSPI стоял TFT_INVERSION_ON, из-за чего алый #ff1a1a отображался как голубой #00e5e5. Переключено на TFT_INVERSION_OFF (бэкап: User_Setup.h.bak-inversion-on-2026-12-22). Проектная копия UserSetup.h уже содержала OFF — конфиги синхронизированы.
+
+### Проверено
+- Сборка: 1166289 байт (37% flash), globals 75000 (22% RAM). Прошивка: Hash of data verified; serial: BOOTMARK ONI kernel v0.14.0, [sd] init ok=1, [cc1101] PN=0x00 V1=0x14 V2=0x14 ok=1, [ble] init ok.
+- Визуально на железе (ST7735S 80x160): палитра и boot-splash подтверждены Гудвином.
+
 ## [0.13.0] - 2026-12-22
 ### Добавлено
 - SD WIPE (SETTINGS): полная рекурсивная зачистка карты (файлы + каталоги) с восстановлением дерева `/handshakes`, `/wifi/captures`, `/rf/captures`, `/logs`. Headless-вариант: serial-команда `wipe` в 3-секундном окне после reset.

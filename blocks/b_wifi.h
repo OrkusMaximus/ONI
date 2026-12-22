@@ -67,25 +67,25 @@ static int wfApListUi(const char* title, const char* hint, bool clickExit) {
     if (drawn != sel) {
       gfxClearScreen();
       tft.setTextFont(1);
-      tft.setTextColor(TFT_CYAN);
+      tft.setTextColor(MAEL_RED);
       tft.setCursor(0, 0);
       if (n == 0) tft.printf("%s  0/0", title);
       else tft.printf("%s  %d/%d", title, sel + 1, n);
-      gfxIcon(IC_WIFI, (160 - 32) / 2, 10, 2, TFT_CYAN);
+      gfxIcon(IC_WIFI, (160 - 32) / 2, 10, 2, MAEL_RED);
       if (n == 0) {
-        tft.setTextColor(TFT_SILVER);
+        tft.setTextColor(MAEL_INDIGO);
         tft.setCursor(0, 44);
         tft.print("no nets (scan fail?)");
       } else {
         ApInfo& a = s_aps[sel];
         tft.setTextFont(2);
-        tft.setTextColor(TFT_YELLOW);
+        tft.setTextColor(MAEL_INDIGO2);
         char ss[21]; snprintf(ss, sizeof ss, "%s", a.ssid);  // 20 chars font2
         int w = tft.textWidth(ss);
         tft.setCursor(w > 160 ? 0 : (160 - w) / 2, 44);
         tft.print(ss);
         tft.setTextFont(1);
-        tft.setTextColor(TFT_WHITE);
+        tft.setTextColor(MAEL_TEXT);
         char d[40];
         snprintf(d, sizeof d, "%02X:%02X:%02X:%02X:%02X:%02X c%d %d",
                  a.bssid[0], a.bssid[1], a.bssid[2], a.bssid[3], a.bssid[4],
@@ -95,7 +95,7 @@ static int wfApListUi(const char* title, const char* hint, bool clickExit) {
         tft.print(d);
       }
       tft.setTextFont(1);
-      tft.setTextColor(TFT_SILVER);
+      tft.setTextColor(MAEL_INDIGO);
       tft.setCursor(0, 72);
       tft.print(hint);
       drawn = sel;
@@ -355,9 +355,9 @@ static void snifRun(const char* title, uint32_t hopMs,
     if (!rf) { sdEndWork(); gfxNote("open FAIL"); return; }
     if (rf.size() == 0) hsWritePcapHeader(rf);
   }
-  gfxRowAt(58, TFT_SILVER, "start...");
+  gfxRowAt(58, MAEL_INDIGO, "start...");
   tft.setTextFont(1);
-  tft.setTextColor(TFT_SILVER);
+  tft.setTextColor(MAEL_INDIGO);
   tft.setCursor(0, 72);
   tft.print("hop ch1-13 long=stop");
   s_snW = s_snR = 0; s_snPkts = 0;
@@ -386,8 +386,8 @@ static void snifRun(const char* title, uint32_t hopMs,
     if (millis() - rateAt >= 1000) {
       ratePkts = s_snPkts - ratePkts;
       rateAt = millis();
-      if (s_snPkts != shown) { gfxBig(24, 2, TFT_YELLOW, "%lu", s_snPkts); shown = s_snPkts; }
-      gfxRowAt(58, TFT_SILVER, "%u p/s  ch%02d%s", ratePkts, ch, rf ? "  ->SD" : "");
+      if (s_snPkts != shown) { gfxBig(24, 2, MAEL_INDIGO2, "%lu", s_snPkts); shown = s_snPkts; }
+      gfxRowAt(58, MAEL_INDIGO, "%u p/s  ch%02d%s", ratePkts, ch, rf ? "  ->SD" : "");
     }
     delay(2);
   }
@@ -500,7 +500,7 @@ static void wfKarma() {
   WiFi.macAddress(bssid);
   wfApOnCh(1);
   tft.setTextFont(1);
-  tft.setTextColor(TFT_SILVER);
+  tft.setTextColor(MAEL_INDIGO);
   tft.setCursor(0, 72);
   tft.print("hop ch1-13 long=stop");
   s_kProbes = s_kResp = 0;
@@ -523,8 +523,8 @@ static void wfKarma() {
       s_snR = (s_snR + 1) % SNIF_Q_LEN;
       karmaPkt(pk, bssid);
     }
-    if (s_kResp != shown) { gfxBig(24, 2, TFT_GREEN, "%lu resp", s_kResp); shown = s_kResp; }
-    gfxRowAt(58, TFT_SILVER, "probes=%lu  ch%02d", s_kProbes, s_apChCur);
+    if (s_kResp != shown) { gfxBig(24, 2, MAEL_INDIGO2, "%lu resp", s_kResp); shown = s_kResp; }
+    gfxRowAt(58, MAEL_INDIGO, "probes=%lu  ch%02d", s_kProbes, s_apChCur);
     delay(2);
   }
   esp_wifi_set_promiscuous(false);
@@ -557,7 +557,7 @@ static void wfRawCapture() {
 static void wfChanAnalyzer() {
   gfxHeader("CHAN ANALYZER");
   tft.setTextFont(1);
-  tft.setTextColor(TFT_SILVER);
+  tft.setTextColor(MAEL_INDIGO);
   tft.setCursor(0, 72);
   tft.print("10s count ch1-13  long=stop");
   snifMask(0);
@@ -576,26 +576,26 @@ static void wfChanAnalyzer() {
     }
     while (s_snR != s_snW) { s_snR = (s_snR + 1) % SNIF_Q_LEN; }
     uint32_t rem = 10 - (millis() - t0) / 1000;
-    if (rem != shown) { gfxBig(24, 2, TFT_YELLOW, "%lus left", rem); shown = rem; }
-    gfxRowAt(58, TFT_SILVER, "pkts=%lu  ch%02d", s_snPkts, ch);
+    if (rem != shown) { gfxBig(24, 2, MAEL_INDIGO2, "%lus left", rem); shown = rem; }
+    gfxRowAt(58, MAEL_INDIGO, "pkts=%lu  ch%02d", s_snPkts, ch);
     delay(2);
   }
   esp_wifi_set_promiscuous(false);
   wfEndBusy();
   uint16_t mx = 1;
   for (int i = 0; i < 13; i++) if (s_snChUtil[i] > mx) mx = s_snChUtil[i];
-  tft.fillRect(0, 16, 160, 56, TFT_BLACK);
+  tft.fillRect(0, 16, 160, 56, MAEL_BG);
   tft.setTextFont(1);
   for (int i = 0; i < 13; i++) {
     int col = i / 7, row = i % 7;
     int w = (int)((uint32_t)s_snChUtil[i] * 6 / mx);
     int x = col * 80;
     int y = 16 + row * 8;
-    tft.fillRect(x, y, 80, 8, TFT_BLACK);
+    tft.fillRect(x, y, 80, 8, MAEL_BG);
     tft.setCursor(x, y);
-    tft.setTextColor(TFT_CYAN);
+    tft.setTextColor(MAEL_RED);
     tft.printf("%2d%4u", i + 1, s_snChUtil[i]);
-    tft.setTextColor(TFT_YELLOW);
+    tft.setTextColor(MAEL_INDIGO2);
     for (int k = 0; k < w; k++) tft.print('#');
   }
   logf("[chanutil] %u", s_snPkts);
@@ -630,31 +630,31 @@ static int wfStaListUi(const char* title, const char* hint, bool clickExit) {
     if (drawn != sel) {
       gfxClearScreen();
       tft.setTextFont(1);
-      tft.setTextColor(TFT_CYAN);
+      tft.setTextColor(MAEL_RED);
       tft.setCursor(0, 0);
       if (s_staN == 0) tft.printf("%s  0/0", title);
       else tft.printf("%s  %d/%d", title, sel + 1, s_staN);
-      gfxIcon(IC_TARGETSTA, (160 - 32) / 2, 10, 2, TFT_CYAN);
+      gfxIcon(IC_TARGETSTA, (160 - 32) / 2, 10, 2, MAEL_RED);
       if (s_staN == 0) {
-        tft.setTextColor(TFT_SILVER);
+        tft.setTextColor(MAEL_INDIGO);
         tft.setCursor(0, 44);
         tft.print("no stations");
       } else {
         StaInfo& st = s_stas[sel];
         tft.setTextFont(2);
-        tft.setTextColor(TFT_YELLOW);
+        tft.setTextColor(MAEL_INDIGO2);
         char m[20];
         snprintf(m, sizeof m, "%02X:%02X:%02X:%02X:%02X:%02X",
                  st.mac[0], st.mac[1], st.mac[2], st.mac[3], st.mac[4], st.mac[5]);
         tft.setCursor((160 - tft.textWidth(m)) / 2, 44);
         tft.print(m);
         tft.setTextFont(1);
-        tft.setTextColor(TFT_WHITE);
+        tft.setTextColor(MAEL_TEXT);
         tft.setCursor((160 - tft.textWidth("rssi")) / 2, 62);
         tft.printf("rssi %d", st.rssi);
       }
       tft.setTextFont(1);
-      tft.setTextColor(TFT_SILVER);
+      tft.setTextColor(MAEL_INDIGO);
       tft.setCursor(0, 72);
       tft.print(hint);
       drawn = sel;
@@ -887,24 +887,24 @@ static void wfPmkidView() {
     if (drawn != sel) {
       gfxClearScreen();
       tft.setTextFont(1);
-      tft.setTextColor(TFT_CYAN);
+      tft.setTextColor(MAEL_RED);
       tft.setCursor(0, 0);
       tft.printf("PMKID  %d/%d", n > 0 ? sel + 1 : 0, n < 0 ? 0 : n);
-      gfxIcon(IC_KEY, (160 - 32) / 2, 8, 2, TFT_CYAN);
+      gfxIcon(IC_KEY, (160 - 32) / 2, 8, 2, MAEL_RED);
       if (n <= 0) {
-        tft.setTextColor(TFT_SILVER);
+        tft.setTextColor(MAEL_INDIGO);
         tft.setCursor(0, 44);
         tft.print(n == 0 ? "file is empty" : "no pmkid.22000");
       } else {
         PmkEntry& e = s_pmkv[sel];
         tft.setTextFont(2);
-        tft.setTextColor(TFT_YELLOW);
+        tft.setTextColor(MAEL_INDIGO2);
         char ss[21]; snprintf(ss, sizeof ss, "%s", e.ssid);
         int w = tft.textWidth(ss);
         tft.setCursor(w > 160 ? 0 : (160 - w) / 2, 42);
         tft.print(ss);
         tft.setTextFont(1);
-        tft.setTextColor(TFT_WHITE);
+        tft.setTextColor(MAEL_TEXT);
         char d[40];
         snprintf(d, sizeof d, "%c%c:%c%c:%c%c..> %c%c:%c%c:%c%c..",
                  e.ap[0], e.ap[1], e.ap[2], e.ap[3], e.ap[4], e.ap[5],
@@ -916,7 +916,7 @@ static void wfPmkidView() {
         tft.print(pk);
       }
       tft.setTextFont(1);
-      tft.setTextColor(TFT_SILVER);
+      tft.setTextColor(MAEL_INDIGO);
       tft.setCursor(0, 72);
       tft.print("click=exit  long=exit");
       drawn = sel;

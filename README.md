@@ -81,7 +81,7 @@ arduino-cli upload  --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app" --port /
 
 ## Версия
 
-v0.13.0 - SD WIPE, единый формат захвата CAP v2 (record+playback), выбор файла при воспроизведении, нижняя панель подсказок, фикс наложения текста в RF RECORD.
+v0.14.0 - Палитра Maelstrom (алый + индиго, фон #06030c), boot-splash при загрузке, исправлена инверсия TFT (TFT_INVERSION_OFF).
 
 ---
 
@@ -167,4 +167,4 @@ Each block: own state, init, selftest, verdict. Radio and SPI bus - only via cor
 
 ## Version
 
-v0.13.0 - SD WIPE, unified CAP v2 capture format (record+playback), file selection on playback, bottom hint bar, RF RECORD text overlap fix.
+v0.14.0 - Maelstrom palette (crimson + indigo, background #06030c), boot splash on startup, TFT inversion fix (TFT_INVERSION_OFF).

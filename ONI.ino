@@ -1,5 +1,5 @@
 /*
- * ONI kernel v0.12.1
+ * ONI kernel
  */
 #include <Arduino.h>
 #include <SPI.h>
@@ -22,7 +22,7 @@
 #include "blocks/b_settings.h"
 #include "blocks/b_web.h"
 
-#define FWVER "ONI kernel v0.13.0"
+#define FWVER "ONI kernel v0.14.0"
 #define ONI_DIAG 0
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -97,12 +97,12 @@ static void runAll() {
   gfxClearScreen();
   gfxHeader("TEST ALL");
 #if USE_CC1101
-  gfxRowAt(24, TFT_YELLOW, "CC1101 %s", ccVerdict);
+  gfxRowAt(24, MAEL_INDIGO2, "CC1101 %s", ccVerdict);
   logf("[poly] CC %s", ccVerdict);
 #endif
-  gfxRowAt(34, TFT_YELLOW, "SD %s", sdVerdict);
+  gfxRowAt(34, MAEL_INDIGO2, "SD %s", sdVerdict);
   logf("[poly] SD %s", sdVerdict);
-  gfxRowAt(44, TFT_YELLOW, "WIFI %s", wfVerdict);
+  gfxRowAt(44, MAEL_INDIGO2, "WIFI %s", wfVerdict);
   logf("[poly] WF %s", wfVerdict);
 }
 
@@ -111,21 +111,21 @@ static void drawCard(const char* title, const uint8_t* const* icons,
                      const char* hint) {
   gfxClearScreen();
   tft.setTextFont(2);
-  tft.setTextColor(TFT_CYAN);
+  tft.setTextColor(MAEL_RED);
   tft.setCursor(0, 0);
   tft.print(title);
-  tft.drawFastHLine(0, 16, 160, TFT_CYAN);
+  tft.drawFastHLine(0, 16, 160, MAEL_RED);
   int scale = 2, iw = 16 * scale;
-  gfxIcon(icons[selIdx], (160 - iw) / 2, 21, scale, TFT_CYAN);
+  gfxIcon(icons[selIdx], (160 - iw) / 2, 21, scale, MAEL_RED);
   const char* lb = labels[selIdx];
   tft.setTextFont(2);
-  tft.setTextColor(TFT_YELLOW);
+  tft.setTextColor(MAEL_INDIGO2);
   int w = tft.textWidth(lb);
   tft.setCursor(w > 160 ? 0 : (160 - w) / 2, 55);
   tft.print(lb);
   tft.setTextFont(1);
-  tft.fillRect(0, 71, 160, 9, TFT_BLACK);
-  tft.setTextColor(TFT_SILVER);
+  tft.fillRect(0, 71, 160, 9, MAEL_BG);
+  tft.setTextColor(MAEL_INDIGO);
   tft.setCursor(0, 72);
   tft.printf("%d/%d  %s", selIdx + 1, n, hint);
 }
@@ -193,6 +193,7 @@ void setup() {
 
   SPI.begin(TFT_SCLK, TFT_MISO, TFT_MOSI, TFT_CS);
   gfxInit();
+  gfxSplash();
   enc.init();
   busInit();
 

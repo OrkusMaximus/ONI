@@ -105,11 +105,11 @@ static void fbShowFile(const char* path) {
   while (y < 5 && (ch = f.read()) >= 0) {
     if (ch == '\n' || li == 26) {
       ln[li] = 0;
-      gfxRowAt(gfxY + y * 10, TFT_WHITE, "%s", ln);
+      gfxRowAt(gfxY + y * 10, MAEL_TEXT, "%s", ln);
       y++; li = 0;
     } else if (ch >= 0x20 && ch < 0x7F) ln[li++] = (char)ch;
   }
-  if (li && y < 5) { ln[li] = 0; gfxRowAt(gfxY + y * 10, TFT_WHITE, "%s", ln); }
+  if (li && y < 5) { ln[li] = 0; gfxRowAt(gfxY + y * 10, MAEL_TEXT, "%s", ln); }
   f.close();
   while (enc.poll() == 0) delay(20); // click/long = exit
 }
@@ -126,25 +126,25 @@ static void stFileBrowser() {
       if (drawn != sel) {        // full screen only on directory/selection change
         gfxClearScreen();
         tft.setTextFont(1);
-        tft.setTextColor(TFT_CYAN);
+        tft.setTextColor(MAEL_RED);
         tft.setCursor(0, 0);
         char hd[40];
         snprintf(hd, sizeof hd, "%s  %d/%d", path, n > 0 ? sel + 1 : 0, n);
         tft.print(hd);
-        gfxIcon(IC_FOLDER, (160 - 32) / 2, 10, 2, TFT_CYAN);
+        gfxIcon(IC_FOLDER, (160 - 32) / 2, 10, 2, MAEL_RED);
         if (n == 0) {
-          tft.setTextColor(TFT_SILVER);
+          tft.setTextColor(MAEL_INDIGO);
           tft.setCursor(0, 44);
           tft.print("(empty)");
         } else {
           tft.setTextFont(2);
-          tft.setTextColor(TFT_YELLOW);
+          tft.setTextColor(MAEL_INDIGO2);
           char nm[21]; snprintf(nm, sizeof nm, "%s", s_fbName[sel]); // 20 chars
           int w = tft.textWidth(nm);
           tft.setCursor(w > 160 ? 0 : (160 - w) / 2, 44);
           tft.print(nm);
           tft.setTextFont(1);
-          tft.setTextColor(TFT_WHITE);
+          tft.setTextColor(MAEL_TEXT);
           char d[24];
           if (s_fbDir[sel]) snprintf(d, sizeof d, "dir");
           else snprintf(d, sizeof d, "%lu bytes", (unsigned long)s_fbSize[sel]);
@@ -153,7 +153,7 @@ static void stFileBrowser() {
           tft.print(d);
         }
         tft.setTextFont(1);
-        tft.setTextColor(TFT_SILVER);
+        tft.setTextColor(MAEL_INDIGO);
         tft.setCursor(0, 72);
         tft.print("click=open  long=up");
         drawn = sel;

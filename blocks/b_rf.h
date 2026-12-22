@@ -102,8 +102,8 @@ static void rfSaveToFile(float rssi) {
 
 static void rfRecord() {
   gfxHeader("RF RECORD");
-  if (!ccReady()) { gfxRowAt(24, TFT_RED, "CC1101 FAIL"); gfxHint("click=back"); return; }
-  if (!busTake('C')) { gfxRowAt(24, TFT_RED, "bus busy"); gfxHint("click=back"); return; }
+  if (!ccReady()) { gfxRowAt(24, MAEL_RED, "CC1101 FAIL"); gfxHint("click=back"); return; }
+  if (!busTake('C')) { gfxRowAt(24, MAEL_RED, "bus busy"); gfxHint("click=back"); return; }
 
   ELECHOUSE_cc1101.setModulation(2);
   ELECHOUSE_cc1101.setMHZ(RF_MHZ);
@@ -113,10 +113,10 @@ static void rfRecord() {
   delay(20);
 
   int threshold = -60;
-  gfxRowAt(20, TFT_CYAN,   "THRESH: %d dBm", threshold);
-  gfxRowAt(30, TFT_WHITE,  "RSSI: --- dBm");
-  gfxRowAt(40, TFT_SILVER, "SAVED: 0  MAX: ---");
-  gfxRowAt(50, TFT_RED,    "STOPPED");
+  gfxRowAt(20, MAEL_RED,   "THRESH: %d dBm", threshold);
+  gfxRowAt(30, MAEL_TEXT,  "RSSI: --- dBm");
+  gfxRowAt(40, MAEL_INDIGO, "SAVED: 0  MAX: ---");
+  gfxRowAt(50, MAEL_RED,    "STOPPED");
   gfxHint("click=start/stop  long=exit");
 
   bool recording = false;
@@ -135,12 +135,12 @@ static void rfRecord() {
       threshold += d;
       if (threshold > -20) threshold = -20;
       if (threshold < -100) threshold = -100;
-      gfxRowAt(20, TFT_CYAN, "THRESH: %d dBm", threshold);
+      gfxRowAt(20, MAEL_RED, "THRESH: %d dBm", threshold);
     }
 
     if (ev == 1) {
       recording = !recording;
-      gfxRowAt(50, recording ? TFT_GREEN : TFT_RED,
+      gfxRowAt(50, recording ? MAEL_INDIGO2 : MAEL_RED,
                recording ? "RECORDING" : "STOPPED");
     }
     if (ev == 2) break;
@@ -150,8 +150,8 @@ static void rfRecord() {
       float rssi = (float)ELECHOUSE_cc1101.getRssi();
       if (rssi > maxRssi) maxRssi = rssi;
 
-      gfxRowAt(30, rssi > threshold ? TFT_RED : TFT_WHITE, "RSSI: %.1f dBm", rssi);
-      gfxRowAt(40, TFT_SILVER, "SAVED: %d  MAX: %.1f", savedCount, maxRssi);
+      gfxRowAt(30, rssi > threshold ? MAEL_RED : MAEL_TEXT, "RSSI: %.1f dBm", rssi);
+      gfxRowAt(40, MAEL_INDIGO, "SAVED: %d  MAX: %.1f", savedCount, maxRssi);
 
       bool saveNow = (recording && rssi > threshold && !aboveThresh &&
                       (millis() - lastSaveMs > RF_SAVE_COOLDOWN));
@@ -160,7 +160,7 @@ static void rfRecord() {
         rfSaveToFile(rssi);
         savedCount++;
         lastSaveMs = millis();
-        gfxRowAt(50, TFT_GREEN, "SAVED #%d edges=%u", savedCount, s_rfEdgeCount);
+        gfxRowAt(50, MAEL_INDIGO2, "SAVED #%d edges=%u", savedCount, s_rfEdgeCount);
       }
 
       if (rssi > threshold) aboveThresh = true;
@@ -175,8 +175,8 @@ static void rfRecord() {
 
   gfxClearScreen();
   gfxHeader("RF RECORD");
-  gfxRowAt(24, savedCount ? TFT_GREEN : TFT_SILVER, "saved: %d file(s)", savedCount);
-  gfxRowAt(34, TFT_SILVER, "dir: /rf/captures");
+  gfxRowAt(24, savedCount ? MAEL_INDIGO2 : MAEL_INDIGO, "saved: %d file(s)", savedCount);
+  gfxRowAt(34, MAEL_INDIGO, "dir: /rf/captures");
   gfxHint("click=back");
 }
 
@@ -224,7 +224,7 @@ static void rfPlayEdges() {
     digitalWrite(CC1101_GDO0, s_rfEdgeLevel[i] ? HIGH : LOW);
     delayMicroseconds(s_rfEdgeDur[i]);
     if ((i & 15) == 0) {
-      gfxRowAt(40, TFT_YELLOW, "play %d/%d", i, (int)s_rfEdgeCount);
+      gfxRowAt(40, MAEL_INDIGO2, "play %d/%d", i, (int)s_rfEdgeCount);
       if (enc.poll() == 2) break;   // long press = stop
       enc.ticks();
     }
@@ -235,7 +235,7 @@ static void rfPlayEdges() {
 
 static void rfPlayback() {
   gfxHeader("RF PLAY");
-  if (!ccReady()) { gfxRowAt(24, TFT_RED, "CC1101 FAIL"); gfxHint("click=back"); return; }
+  if (!ccReady()) { gfxRowAt(24, MAEL_RED, "CC1101 FAIL"); gfxHint("click=back"); return; }
 
   int n;
   busGive('C'); // make sure 'C' is free for the SD phase below
@@ -243,8 +243,8 @@ static void rfPlayback() {
   else n = 0;
 
   if (n == 0) {
-    gfxRowAt(24, TFT_SILVER, "no captures");
-    gfxRowAt(34, TFT_SILVER, "record one first");
+    gfxRowAt(24, MAEL_INDIGO, "no captures");
+    gfxRowAt(34, MAEL_INDIGO, "record one first");
     gfxHint("click=back");
     return;
   }
@@ -265,10 +265,10 @@ static void rfPlayback() {
 
     if (shown != sel) {
       shown = sel;
-      gfxRowAt(20, TFT_CYAN, "FILE sig_%05d", s_rfList[sel]);
-      gfxRowAt(30, TFT_SILVER, "%d/%d  click=play", sel + 1, n);
-      gfxRowAt(40, TFT_SILVER, "                ");
-      gfxRowAt(50, TFT_SILVER, "                ");
+      gfxRowAt(20, MAEL_RED, "FILE sig_%05d", s_rfList[sel]);
+      gfxRowAt(30, MAEL_INDIGO, "%d/%d  click=play", sel + 1, n);
+      gfxRowAt(40, MAEL_INDIGO, "                ");
+      gfxRowAt(50, MAEL_INDIGO, "                ");
     }
     if (ev == 1 && !playing) {
       playing = true;
@@ -276,13 +276,13 @@ static void rfPlayback() {
       // SD phase first: parse the file without holding 'C'.
       int edges = rfParseFile(s_rfList[sel]);
       if (edges == 0) {
-        gfxRowAt(50, TFT_RED, "parse FAIL");
+        gfxRowAt(50, MAEL_RED, "parse FAIL");
         playing = false;
         gfxHint("click=play");
         continue;
       }
       if (!busTake('C')) {
-        gfxRowAt(50, TFT_RED, "bus busy");
+        gfxRowAt(50, MAEL_RED, "bus busy");
         playing = false;
         gfxHint("click=play");
         continue;
@@ -297,8 +297,8 @@ static void rfPlayback() {
       ELECHOUSE_cc1101.SpiStrobe(0x39); // SIDLE
       busGive('C');
       playing = false;
-      gfxRowAt(40, TFT_GREEN, "done edges=%u", s_rfEdgeCount);
-      gfxRowAt(50, TFT_SILVER, "click=play  long=exit");
+      gfxRowAt(40, MAEL_INDIGO2, "done edges=%u", s_rfEdgeCount);
+      gfxRowAt(50, MAEL_INDIGO, "click=play  long=exit");
     }
     delay(2);
   }
@@ -309,8 +309,8 @@ static void rfPlayback() {
 
 static void rfSweep() {
   gfxHeader("RF SWEEP");
-  if (!ccReady()) { gfxRowAt(24, TFT_RED, "CC1101 FAIL"); gfxHint("click=back"); return; }
-  if (!busTake('C')) { gfxRowAt(24, TFT_RED, "bus busy"); gfxHint("click=back"); return; }
+  if (!ccReady()) { gfxRowAt(24, MAEL_RED, "CC1101 FAIL"); gfxHint("click=back"); return; }
+  if (!busTake('C')) { gfxRowAt(24, MAEL_RED, "bus busy"); gfxHint("click=back"); return; }
   gfxHint("ch0-8 433.92  long=stop");
   ELECHOUSE_cc1101.setModulation(2);
   ELECHOUSE_cc1101.setMHZ(RF_MHZ);
@@ -321,10 +321,10 @@ static void rfSweep() {
     ELECHOUSE_cc1101.SetTx();
     for (int k = 0; k < 4; k++) ELECHOUSE_cc1101.SendData(pat, 8, 5);
     ELECHOUSE_cc1101.SpiStrobe(0x39);
-    gfxRowAt(30, TFT_YELLOW, "ch=%d tx4", ch);
+    gfxRowAt(30, MAEL_INDIGO2, "ch=%d tx4", ch);
     delay(50);
   }
   wfEndBusy();
   busGive('C');
-  gfxRowAt(44, TFT_SILVER, "done");
+  gfxRowAt(44, MAEL_INDIGO, "done");
 }

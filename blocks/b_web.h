@@ -38,12 +38,16 @@ static void webIndex() {
   String html = "<!DOCTYPE html><html><head><meta charset=utf-8>"
                 "<meta name=viewport content='width=device-width,initial-scale=1'>"
                 "<title>ONI Files</title>"
-                "<style>body{font-family:sans-serif;padding:16px;max-width:600px;margin:0 auto}"
-                "a{display:block;padding:12px;margin:8px 0;background:#2196F3;color:white;"
-                "text-decoration:none;border-radius:4px}a:hover{background:#1976D2}"
-                ".folder{background:#4CAF50}.folder:hover{background:#388E3C}"
-                ".size{float:right;color:#666;font-size:0.9em}"
+                "<style>body{font-family:sans-serif;padding:16px;max-width:600px;margin:0 auto;"
+                "background:#06030c;color:#e8e0e0}"
+                "h1{color:#ff1a1a}.mael{color:#ff1a1a;letter-spacing:2px}"
+                "a{display:block;padding:12px;margin:8px 0;background:#14142e;color:#e8e0e0;"
+                "text-decoration:none;border-radius:4px;border:1px solid #6a5aff}"
+                "a:hover{background:#6a5aff;color:#06030c}"
+                ".folder{border-color:#ff1a1a;color:#ff1a1a}.folder:hover{background:#ff1a1a;color:#06030c}"
+                ".size{float:right;color:#8888ff;font-size:0.9em}"
                 "</style></head><body>"
+                "<div class='mael'>&#9619;&#9618;&#9617; MAELSTROM &#9617;&#9618;&#9619;</div>"
                 "<h1>ONI SD Card</h1>";
   
   // Root folders
@@ -52,7 +56,7 @@ static void webIndex() {
     while (File entry = root.openNextFile()) {
       if (entry.isDirectory()) {
         String name = entry.name();
-        html += "<a href='?dir=" + name + "' class='folder'>📁 " + name + "</a>";
+        html += "<a href='?dir=" + name + "' class='folder'>&#128193; " + name + "</a>";
       }
       entry.close();
     }
@@ -88,14 +92,18 @@ static void webListDir() {
   String html = "<!DOCTYPE html><html><head><meta charset=utf-8>"
                 "<meta name=viewport content='width=device-width,initial-scale=1'>"
                 "<title>ONI Files: " + dir + "</title>"
-                "<style>body{font-family:sans-serif;padding:16px;max-width:600px;margin:0 auto}"
-                "a{display:block;padding:12px;margin:8px 0;background:#2196F3;color:white;"
-                "text-decoration:none;border-radius:4px}a:hover{background:#1976D2}"
-                ".back{background:#607D8B}.back:hover{background:#455A64}"
-                ".size{float:right;color:#666;font-size:0.9em}"
+                "<style>body{font-family:sans-serif;padding:16px;max-width:600px;margin:0 auto;"
+                "background:#06030c;color:#e8e0e0}"
+                "h1{color:#ff1a1a}.mael{color:#ff1a1a;letter-spacing:2px}"
+                "a{display:block;padding:12px;margin:8px 0;background:#14142e;color:#e8e0e0;"
+                "text-decoration:none;border-radius:4px;border:1px solid #6a5aff}"
+                "a:hover{background:#6a5aff;color:#06030c}"
+                ".back{border-color:#8888ff}"
+                ".size{float:right;color:#8888ff;font-size:0.9em}"
                 "</style></head><body>"
-                "<h1>📁 " + dir + "</h1>"
-                "<a href='/' class='back'>⬅ Back to root</a>";
+                "<div class='mael'>&#9619;&#9618;&#9617; MAELSTROM &#9617;&#9618;&#9619;</div>"
+                "<h1>&#128193; " + dir + "</h1>"
+                "<a href='/' class='back'>&#11013; Back to root</a>";
   
   while (File entry = d.openNextFile()) {
     if (!entry.isDirectory()) {
@@ -107,7 +115,7 @@ static void webListDir() {
       else szStr = String(sz/(1024*1024)) + " MB";
       
       html += "<a href='/download?file=" + dir + "/" + name + "'>"
-              "📄 " + name + " <span class='size'>" + szStr + "</span></a>";
+              "&#128196; " + name + " <span class='size'>" + szStr + "</span></a>";
     }
     entry.close();
   }
