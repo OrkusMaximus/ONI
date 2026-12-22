@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.3] - 2026-12-22
+### Удалено
+- DEAUTH SPAM: пункт меню, wfDeauthSpam, иконка IC_BOMB.
+
+### Изменено
+- Kick-кадры DEAUTH TARGET/STA/dtarg: чередование deauth (0xC0) и disassoc (0xA0), reason 0x07 (class-3 frame from nonassociated STA) вместо 0x02 — Android-клиенты принимают такой шире (референсы: ESP32-S3-WiFi-Jammer, Artemisz evil-twin).
+- dtarg: A/B-замер — baseline 3 с (uplink-скорость телефона без атаки) против флуда 8 с (~1k/с); PMF (802.11w) детект по beacon (capinfo/rsncap/MFR-биты); флуд фокусируется на сильнейшем клиенте вместо ротации по всем; staRxCb собирает MAC и из uplink mgmt-кадров (реассоциация).
+
 ## [0.15.2] - 2026-12-22
 ### Добавлено
 - Serial-команда `dtarg [ssid]`: headless-прогон DEAUTH TARGET — лог всех точек (SSID/канал/RSSI), выбор по подстроке SSID, сбор клиентов 12 с (MAC+RSSI каждого), unicast-флуд 8 с, счётчики uplink-кадров клиентов во время флуда (rxData/rxMgmt).

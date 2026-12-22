@@ -22,7 +22,7 @@
 #include "blocks/b_settings.h"
 #include "blocks/b_web.h"
 
-#define FWVER "ONI kernel v0.15.2"
+#define FWVER "ONI kernel v0.15.3"
 #define ONI_DIAG 0
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -39,7 +39,6 @@ static MenuItem M_WIFI[] = {
   { "SCAN",         wfScanView,        IC_WIFI },
   { "DEAUTH SNIFF", wfDeauthSniff,     IC_SHIELD },
   { "RAW CAP->SD",  wfRawCapture,      IC_FILE },
-  { "DEAUTH SPAM",  wfDeauthSpam,      IC_BOMB },
   { "DEAUTH TARGET",wfDeauthTarget,    IC_TARGET },
   { "DEAUTH STA",   wfDeauthTargetSta, IC_TARGETSTA },
   { "PMKID SNIFF",  wfPmkidSniff,      IC_KEY },
