@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.15.0] - 2026-12-22
+### Добавлено
+- Починка инъекции deauth. Корень: закрытый blob libnet80211.a (IDF v4.4.7) — `esp_wifi_80211_tx` вызывает `ieee80211_raw_frame_sanity_check`, который отбраковывает raw-кадры deauth/auth/disassoc (код 0x102); probereq/nulldata/beacon проходили. Патч: скрипт `scripts/patch-net80211.sh` заменяет вход функции на «всегда 0» (офсет = Off секции + st_value символа; секция начинается с literal pool 0x5c байт). Скрипт идемпотентен, запускать после обновления esp32-ядра; бэкап оригинала — `libnet80211.a.orig`. Разбор с чек-листом: `ONI-deauth-problema-2026-12-22.md` (ShareF).
+- Serial-диагностика в 3-секундном окне загрузки: `dtest` (матрица инъекций: 20 кадров на тип, счётчики и коды ошибок), `wscan` (headless-список точек).
+- Long-press: прерванный запуск возвращает сразу в подменю (флаг `enc.longFired` в activateSub); энкодер репортит long во время удержания на 400 мс.
+- DEAUTH TARGET: хоп каналов ch1–13 каждые 300 мс, батчи по 32 кадра; DEAUTH SPAM: ротация по всем найденным AP.
+- wfScanList: повтор скана при n<0 и лог `[wf] scan n=`.
+
+### Удалено
+- Меню WIFI: PACKET MONITOR, CHAN ANALYZER, PROBE SNIFF, KARMA, PMKID VIEW, BEACON LIST, SNIFF HS (меню стало 11 пунктов). Мёртвый код b_wifi.h (−345 строк) с хелперами, 5 неиспользуемых иконок b_icons.h.
+
+### Исправлено
+- injectFrame возвращает `esp_err_t`; отправленные кадры считаются по `ESP_OK` вместо truthy-проверки (ошибки раньше попадали в счётчик sent).
+- DEAUTH STA: выключение softAP при пустом выборе списка.
+
+### Проверено
+- dtest: deauth-fds seq0/seq1, deauth seq0/seq1 = 20/20, err=0x0; probereq/nulldata/beacon = 20/20. дизассемблер blob: `ieee80211_raw_frame_sanity_check` в финальном ELF = `movi a2,0; retw`.
+- Сборка: 1161717 байт (36% flash), globals 73272 (22% RAM). Прошивка: `Hash of data verified`, serial: BOOTMARK ONI kernel v0.15.0, `[sd] init ok=1`, `[cc1101] PN=0x00 V1=0x14 V2=0x14 ok=1`, `[ble] init ok`.
+- Ожидает подтверждения на железе: список точек в меню DEAUTH TARGET, long-press-возврат, забивание канала.
+
 ## [0.14.0] - 2026-12-22
 ### Добавлено
 - Палитра Maelstrom (алый + индиго, фон #06030c) вместо стандартных констант TFT_eSPI. Единые определения MAEL_BG/MAEL_RED/MAEL_INDIGO/MAEL_INDIGO2/MAEL_TEXT в b_gfx.h; все блоки и web-интерфейс перекрашены под неё.

@@ -22,7 +22,7 @@
 #include "blocks/b_settings.h"
 #include "blocks/b_web.h"
 
-#define FWVER "ONI kernel v0.14.0"
+#define FWVER "ONI kernel v0.15.0"
 #define ONI_DIAG 0
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -37,22 +37,15 @@ struct MenuItem {
 
 static MenuItem M_WIFI[] = {
   { "SCAN",         wfScanView,        IC_WIFI },
-  { "PKT MONITOR",  wfPacketMonitor,   IC_PKT },
-  { "CHAN ANALYZER",wfChanAnalyzer,    IC_BARS },
-  { "PROBE SNIFF",  wfProbeSniff,      IC_RADAR },
-  { "KARMA AP",     wfKarma,           IC_PORTAL },
   { "DEAUTH SNIFF", wfDeauthSniff,     IC_SHIELD },
   { "RAW CAP->SD",  wfRawCapture,      IC_FILE },
   { "DEAUTH SPAM",  wfDeauthSpam,      IC_BOMB },
   { "DEAUTH TARGET",wfDeauthTarget,    IC_TARGET },
   { "DEAUTH STA",   wfDeauthTargetSta, IC_TARGETSTA },
   { "PMKID SNIFF",  wfPmkidSniff,      IC_KEY },
-  { "PMKID VIEW",   wfPmkidView,       IC_FILE },
   { "BEACON RANDOM",wfBeaconSpamRandom,IC_BROADCAST },
-  { "BEACON LIST",  wfBeaconSpamList,  IC_LIST },
   { "AP CLONE",     wfApClone,         IC_CLONE },
   { "EVIL PORTAL",  wfEvilPortal,      IC_PORTAL },
-  { "SNIFF HS->SD", wfHandshakeSniff,  IC_HS },
   { "WIFI TEST",    wfSelftest,        IC_CHECK },
 };
 static MenuItem M_BLE[] = {
@@ -159,6 +152,7 @@ static void activateSub() {
     return;
   }
   it.fn();
+  if (enc.longFired) { drawSub(); scr = SCR_MENU_SUB; return; } // long press stopped the run: straight back
   scr = SCR_RUN; runRet = SCR_MENU_SUB;
   gfxHint("click=back");
 }
@@ -178,6 +172,8 @@ static void bootSerialCmd() {
           if (!strcmp(cmd, "wipe")) sdWipeBoot();
           if (!strcmp(cmd, "sdinfo")) sdInfoBoot();
           if (!strcmp(cmd, "sdpin")) sdPinsBoot();
+          if (!strcmp(cmd, "dtest")) wfDeauthTest();
+          if (!strcmp(cmd, "wscan")) wfScanTest();
         }
         ci = 0;
       } else if (ci < (int)sizeof(cmd) - 1) cmd[ci++] = c;
