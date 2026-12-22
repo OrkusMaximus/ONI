@@ -22,7 +22,7 @@
 #include "blocks/b_settings.h"
 #include "blocks/b_web.h"
 
-#define FWVER "ONI kernel v0.15.0"
+#define FWVER "ONI kernel v0.15.1"
 #define ONI_DIAG 0
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -174,6 +174,7 @@ static void bootSerialCmd() {
           if (!strcmp(cmd, "sdpin")) sdPinsBoot();
           if (!strcmp(cmd, "dtest")) wfDeauthTest();
           if (!strcmp(cmd, "wscan")) wfScanTest();
+          if (!strcmp(cmd, "dflood")) wfFloodTest();
         }
         ci = 0;
       } else if (ci < (int)sizeof(cmd) - 1) cmd[ci++] = c;
