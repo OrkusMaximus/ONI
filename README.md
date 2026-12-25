@@ -44,8 +44,8 @@ ESP32-WROOM32 платформа для атаки на BLE, Wi-Fi и часто
 ## Аппаратная часть
 
 - ESP32-WROOM-32, 4MB flash, `PartitionScheme=huge_app`
-- TFT ST7735S 80x160, CC1101, SD, EC11 энкодер
-- VSPI (общая, TFT + CC1101): SCK=18 MOSI=23 MISO=19; TFT CS=22 DC=26 RST=16; CC1101 CSN=5 GDO0=4 GDO2=35
+- TFT ST7735S 80x160, CC1101, nRF24L01+, SD, EC11 энкодер
+- VSPI (общая, TFT + CC1101 + nRF24): SCK=18 MOSI=23 MISO=19; TFT CS=22 DC=26 RST=16; CC1101 CSN=5 GDO0=4 GDO2=35; nRF24 CSN=27 CE=21
 - HSPI (отдельная, SD): SCK=14 MOSI=13 MISO=17 CS=15
 - EC11: S1=25 S2=33 KEY=32
 
@@ -128,8 +128,8 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 ## Hardware
 
 - ESP32-WROOM-32, 4MB flash, `PartitionScheme=huge_app`
-- TFT ST7735S 80x160, CC1101, SD, EC11 encoder
-- VSPI (shared, TFT + CC1101): SCK=18 MOSI=23 MISO=19; TFT CS=22 DC=26 RST=16; CC1101 CSN=5 GDO0=4 GDO2=35
+- TFT ST7735S 80x160, CC1101, nRF24L01+, SD, EC11 encoder
+- VSPI (shared, TFT + CC1101 + nRF24): SCK=18 MOSI=23 MISO=19; TFT CS=22 DC=26 RST=16; CC1101 CSN=5 GDO0=4 GDO2=35; nRF24 CSN=27 CE=21
 - HSPI (separate, SD): SCK=14 MOSI=13 MISO=17 CS=15
 - EC11: S1=25 S2=33 KEY=32
 
