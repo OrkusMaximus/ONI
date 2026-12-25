@@ -27,6 +27,10 @@ ESP32-WROOM32 платформа для атаки на BLE, Wi-Fi и часто
 - `PLAYBACK` - воспроизведение захватов с SD: выбор файла энкодером (по умолчанию последний), клик = старт. Реплей edge-данных на GDO0 (async OOK). Long press = стоп/выход.
 - `SWEEP CH0-8` - перебор каналов 433.92 МГц короткими преамбулами (проверка TRX тракта).
 - `CC1101 TEST` - самотест CC1101: уровни MISO, версия, состояния TX/RX.
+- `NRF24 TEST` - самотест nRF24L01+: SPI-ответ, p-вариант, TX-тракт.
+- `NRF24 SNIFF` - приём пакетов на колонных pipe 00001/00002 (канал 80). Переключение канала энкодером, long press = выход.
+- `NRF24 SCAN` - перебор каналов 0-125, карта активности колонных пакетов.
+- Примечание: nRF24 - GFSK-пакетное радио 2.4 ГГц, видит только nRF24-протокол (колония/устройства). Wi-Fi не демодулирует - поиск роутеров через WIFI/SCAN.
 
 ## Функции - SETTINGS
 
@@ -107,6 +111,10 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 - `PLAYBACK` - replay captures from SD: file selection by encoder (last by default), click = start. Edge data replay on GDO0 (async OOK). Long press = stop/exit.
 - `SWEEP CH0-8` - channel sweep 433.92 MHz with short preambles (TRX path check).
 - `CC1101 TEST` - CC1101 selftest: MISO levels, version, TX/RX states.
+- `NRF24 TEST` - nRF24L01+ selftest: SPI response, p-variant, TX path.
+- `NRF24 SNIFF` - receive packets on colony pipes 00001/00002 (channel 80). Encoder switches channel, long press = exit.
+- `NRF24 SCAN` - channel sweep 0-125, colony packet activity map.
+- Note: nRF24 is a 2.4 GHz GFSK packet radio, sees only nRF24 protocol (colony/devices). It does not decode WiFi - use WIFI/SCAN for router search.
 
 ## Features - SETTINGS
 
