@@ -9,9 +9,12 @@
 #include "blocks/b_bus.h"
 #include "blocks/b_sd.h"
 #include "blocks/b_wifi.h"
-#define USE_NRF24 0
+#define USE_NRF24 1
 #define USE_CC1101 1
 #define USE_BLE 1
+#if USE_NRF24
+#include "blocks/b_nrf24.h"
+#endif
 #if USE_CC1101
 #include "blocks/b_cc1101.h"
 #include "blocks/b_rf.h"
@@ -60,6 +63,11 @@ static MenuItem M_RF[] = {
   { "PLAYBACK",     rfPlayback, IC_PLAY },
   { "SWEEP CH0-8",  rfSweep,   IC_SWEEP },
   { "CC1101 TEST",  ccSelftest, IC_CHIP },
+#if USE_NRF24
+  { "NRF24 TEST",   nrfSelftest, IC_RF },
+  { "NRF24 SNIFF",  nrfSniff,   IC_SCAN },
+  { "NRF24 SCAN",   nrfScan,    IC_SWEEP },
+#endif
 };
 static MenuItem M_SET[] = {
   { "WEB MODE",     webMode,        IC_FILE },
@@ -84,6 +92,9 @@ static void runAll() {
 #if USE_CC1101
   ccSelftest();
 #endif
+#if USE_NRF24
+  nrfSelftest();
+#endif
   sdSelftest();
   wfSelftest();
   gfxClearScreen();
@@ -96,6 +107,10 @@ static void runAll() {
   logf("[poly] SD %s", sdVerdict);
   gfxRowAt(44, MAEL_INDIGO2, "WIFI %s", wfVerdict);
   logf("[poly] WF %s", wfVerdict);
+#if USE_NRF24
+  gfxRowAt(54, MAEL_INDIGO2, "NRF24 %s", nrfVerdict);
+  logf("[poly] NRF %s", nrfVerdict);
+#endif
 }
 
 static void drawCard(const char* title, const uint8_t* const* icons,
@@ -174,6 +189,8 @@ static void bootSerialCmd() {
           if (!strcmp(cmd, "dtest")) wfDeauthTest();
           if (!strcmp(cmd, "wscan")) wfScanTest();
           if (!strcmp(cmd, "dflood")) wfFloodTest();
+          if (!strcmp(cmd, "nrf")) nrfSelftestBoot();
+          if (!strcmp(cmd, "nrfsniff")) nrfSniffBoot(5000);
           if (!strncmp(cmd, "dtarg", 5)) {
             char* sp = cmd + 5;
             while (*sp == ' ') sp++;
@@ -201,6 +218,9 @@ void setup() {
   sdInit();
 #if USE_CC1101
   ccInit();
+#endif
+#if USE_NRF24
+  nrfInit();
 #endif
   wfInit();
 #if USE_BLE
