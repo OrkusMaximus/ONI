@@ -1,14 +1,15 @@
-// NRF24 block: colony radio on HSPI (shared with SD, own CSN).
-// Pins per board map (Пины.txt / Sporangium): CE=21, CSN=27, HSPI SCK=14 MOSI=13 MISO=17.
-// Colony transport (Sporangium): TX "00001", RX "00002", channel 80, 1 Mbps.
-// NOTE: nRF24 is a GFSK packet radio. It detects nRF24-protocol traffic on open
-// pipes; it does NOT decode WiFi and has no raw RSSI/energy register, so it is a
-// colony/device sniffer, not a WiFi router finder (use WIFI/SCAN for routers).
+// NRF24 block: 2.4 GHz radio on the SHARED VSPI bus (SCK=18, MISO=19, MOSI=23)
+// together with TFT (CS=22) and CC1101 (CSN=5). Own CS: NRF24_CSN=27, CE=21.
+// Colony transport (Sporangium): pipes "00001"/"00002", channel 80, 1 Mbps.
+// Bus safety: RF24 wraps every transfer in beginTransaction/endTransaction,
+// same as TFT_eSPI; single-threaded loop -> no arbitration needed on VSPI.
+// Capabilities (honest): testRPD() = Received Power Detector (~-64 dBm):
+// band energy map, detects ANY 2.4 GHz emitter (WiFi, BLE, colony) - no decode.
+// Packet sniff only for nRF24-protocol pipes; WiFi routers = WIFI/SCAN (ESP32).
 #pragma once
 #include <RF24.h>
 #include <SPI.h>
 #include "core.h"
-#include "b_bus.h"
 #include "b_gfx.h"
 
 #ifndef NRF24_CE
@@ -28,25 +29,19 @@ static char nrfVerdict[8] = "--";
 
 static bool nrfReady() { return nrfOk; }
 
-// Raw register read. Caller must hold bus 'S'.
+// Raw register read on shared VSPI.
 static uint8_t nrfReadReg(uint8_t reg) {
-  hspi.beginTransaction(SPISettings(2000000, MSBFIRST, SPI_MODE0));
+  SPI.beginTransaction(SPISettings(2000000, MSBFIRST, SPI_MODE0));
   digitalWrite(NRF24_CSN, LOW);
-  uint8_t v = hspi.transfer(reg & 0x7F);   // R_REGISTER
-  v = hspi.transfer(0xFF);
+  uint8_t v = SPI.transfer(reg & 0x7F);   // R_REGISTER
+  v = SPI.transfer(0xFF);
   digitalWrite(NRF24_CSN, HIGH);
-  hspi.endTransaction();
+  SPI.endTransaction();
   return v;
 }
 
 static void nrfInit() {
-  if (!busTake('S')) {
-    nrfOk = false;
-    snprintf(nrfVerdict, sizeof nrfVerdict, "BUS");
-    logf("[nrf] init: bus busy (%c)", busOwner);
-    return;
-  }
-  nrfOk = nrf.begin(&hspi, NRF24_CE, NRF24_CSN);
+  nrfOk = nrf.begin(&SPI, NRF24_CE, NRF24_CSN);
   int pv = -1;
   if (nrfOk) {
     nrf.setPALevel(RF24_PA_MAX);
@@ -57,25 +52,23 @@ static void nrfInit() {
     nrf.stopListening();
     pv = nrf.isPVariant() ? 1 : 0;
   }
-  busGive('S');
   snprintf(nrfVerdict, sizeof nrfVerdict, nrfOk ? "OK" : "FAIL");
   logf("[nrf] init ready=%d p=%d verdict=%s", nrfOk, pv, nrfVerdict);
 }
 
 // Headless variant for serial command "nrf": diagnostics only, no UI.
 static void nrfSelftestBoot() {
-  if (!busTake('S')) { logf("[nrf] boot: bus busy (%c)", busOwner); return; }
-  // Direct SPI probe of REGISTER 0x00 (CONFIG), bypassing the RF24 driver.
+  // Direct SPI probe of REGISTER 0x00 (CONFIG).
   // 0xFF = MISO stuck high / no power; 0x00 = MISO stuck low; 0x0C/0x0E/0x3F = chip alive.
-  hspi.beginTransaction(SPISettings(2000000, MSBFIRST, SPI_MODE0));
+  SPI.beginTransaction(SPISettings(2000000, MSBFIRST, SPI_MODE0));
   digitalWrite(NRF24_CSN, LOW);
-  hspi.transfer(0x00);            // R_REGISTER 0x00
-  uint8_t raw = hspi.transfer(0xFF);
+  SPI.transfer(0x00);            // R_REGISTER 0x00
+  uint8_t raw = SPI.transfer(0xFF);
   digitalWrite(NRF24_CSN, HIGH);
-  hspi.endTransaction();
+  SPI.endTransaction();
   logf("[nrf] probe CONFIG=0x%02X (0xFF=no power/MISO high, 0x00=MISO low)", raw);
 
-  bool ok = nrf.begin(&hspi, NRF24_CE, NRF24_CSN);
+  bool ok = nrf.begin(&SPI, NRF24_CE, NRF24_CSN);
   uint8_t cfg = 0xFF, st = 0xFF;
   int pv = -1;
   bool rw = false;
@@ -92,7 +85,6 @@ static void nrfSelftestBoot() {
     nrf.setChannel(NRF_COLONY_CH);
     nrf.stopListening();
   }
-  busGive('S');
   nrfOk = ok;
   snprintf(nrfVerdict, sizeof nrfVerdict, ok ? "OK" : "FAIL");
   logf("[nrf] boot ready=%d p=%d CONFIG=0x%02X STATUS=0x%02X rw=%d %s",
@@ -101,18 +93,11 @@ static void nrfSelftestBoot() {
 
 static void nrfSelftest() {
   gfxHeader("TEST NRF24");
-  if (!busTake('S')) {
-    gfxRow(false, "0 bus busy (%c)", busOwner);
-    snprintf(nrfVerdict, sizeof nrfVerdict, "BUS");
-    logf("[nrf] selftest: bus busy");
-    return;
-  }
-  if (!nrfOk) nrfOk = nrf.begin(&hspi, NRF24_CE, NRF24_CSN);
+  if (!nrfOk) nrfOk = nrf.begin(&SPI, NRF24_CE, NRF24_CSN);
   gfxRow(nrfOk, "1 radio begin %s", nrfOk ? "ok" : "FAIL");
   if (!nrfOk) {
     gfxNote("  no chip: check CS27/CE21/VCC");
     snprintf(nrfVerdict, sizeof nrfVerdict, "FAIL");
-    busGive('S');
     logf("[nrf] selftest FAIL (no chip)");
     return;
   }
@@ -130,6 +115,9 @@ static void nrfSelftest() {
   nrf.setChannel(save);
   gfxRow(rw, "4 spi reg R/W %s", rw ? "PASS" : "FAIL");
 
+  bool rpd = nrf.testRPD();
+  gfxRow(true, "5 rpd energy %s", rpd ? "ACTIVE" : "quiet");
+
   nrf.stopListening();
   nrf.setAutoAck(false);
   nrf.setRetries(0, 0);
@@ -139,49 +127,17 @@ static void nrfSelftest() {
   uint8_t pat[16];
   memset(pat, 0xA5, sizeof pat);
   bool tx = nrf.write(pat, sizeof pat);
-  gfxRow(tx, "5 tx path %s", tx ? "PASS" : "FAIL");
+  gfxRow(tx, "6 tx path %s", tx ? "PASS" : "FAIL");
 
-  // Best-effort loopback. Solo boards usually miss their own frame; a nearby
-  // colony peer makes it pass. Informational only - not part of the verdict.
-  nrf.powerUp();
-  nrf.stopListening();
-  nrf.setDataRate(RF24_1MBPS);
-  nrf.enableDynamicPayloads();
-  nrf.setAddressWidth(5);
-  nrf.openWritingPipe((const uint8_t*)NRF_ADDR_A);
-  nrf.openReadingPipe(1, (const uint8_t*)NRF_ADDR_A);
-  nrf.setChannel(2);
-  uint8_t outp[32];
-  for (int i = 0; i < 32; i++) outp[i] = (uint8_t)(i + 1);
-  uint32_t t0 = millis();
-  bool lb = false;
-  if (nrf.write(outp, 32)) {
-    nrf.startListening();
-    uint32_t dl = millis() + 400;
-    while (millis() < dl) {
-      if (nrf.available()) {
-        uint8_t inb[32];
-        nrf.read(inb, 32);
-        nrf.stopListening();
-        lb = memcmp(inb, outp, 32) == 0;
-        break;
-      }
-    }
-  }
-  gfxNote(lb ? "  loopback PASS" : "  loopback: needs peer");
-
-  nrf.disableDynamicPayloads();
   nrf.setChannel(NRF_COLONY_CH);
   nrf.stopListening();
-  busGive('S');
   bool pass = nrfOk && rw && tx;
   snprintf(nrfVerdict, sizeof nrfVerdict, pass ? "OK" : "FAIL");
-  logf("[nrf] selftest %s cfg=0x%02X st=0x%02X rw=%d tx=%d lb=%d",
-       pass ? "OK" : "FAIL", cfg, st, rw, tx, lb);
+  logf("[nrf] selftest %s cfg=0x%02X st=0x%02X rw=%d rpd=%d tx=%d",
+       pass ? "OK" : "FAIL", cfg, st, rw, rpd, tx);
 }
 
-// Configure radio for passive colony sniffing. Caller holds bus 'S'.
-// CRC left at default (16-bit): reliable dynamic payload size + noise filter.
+// Configure radio for passive colony sniffing on pipes A/B.
 static void nrfRxColony() {
   nrf.stopListening();
   nrf.setAutoAck(false);
@@ -192,11 +148,10 @@ static void nrfRxColony() {
   nrf.openReadingPipe(2, (const uint8_t*)NRF_ADDR_B);
 }
 
-// Live sniff on colony pipes. Encoder turns change channel, long-press exits.
+// Live colony sniff. Encoder turns change channel, long-press exits.
 static void nrfSniff() {
   gfxHeader("NRF24 SNIFF");
   if (!nrfReady()) { gfxRowAt(24, MAEL_RED, "NRF24 FAIL"); gfxHint("click=back"); return; }
-  if (!busTake('S')) { gfxRowAt(24, MAEL_RED, "bus busy"); gfxHint("click=back"); return; }
 
   nrfRxColony();
   int ch = NRF_COLONY_CH;
@@ -238,7 +193,6 @@ static void nrfSniff() {
   nrf.disableDynamicPayloads();
   nrf.setChannel(NRF_COLONY_CH);
   wfEndBusy();
-  busGive('S');
 
   gfxClearScreen();
   gfxHeader("NRF24 SNIFF");
@@ -247,11 +201,10 @@ static void nrfSniff() {
   logf("[nrf] sniff done packets=%lu", (unsigned long)count);
 }
 
-// Headless sniff for serial "nrfsniff": count colony packets for ~5 s, log them.
+// Headless sniff for serial "nrfsniff": count colony packets for N ms, log them.
 static void nrfSniffBoot(uint32_t ms) {
-  if (!busTake('S')) { logf("[nrf] boot sniff: bus busy"); return; }
-  if (!nrfOk) nrfOk = nrf.begin(&hspi, NRF24_CE, NRF24_CSN);
-  if (!nrfOk) { logf("[nrf] boot sniff: no chip"); busGive('S'); return; }
+  if (!nrfOk) nrfOk = nrf.begin(&SPI, NRF24_CE, NRF24_CSN);
+  if (!nrfOk) { logf("[nrf] boot sniff: no chip"); return; }
   nrfRxColony();
   nrf.setChannel(NRF_COLONY_CH);
   nrf.startListening();
@@ -276,54 +229,42 @@ static void nrfSniffBoot(uint32_t ms) {
   nrf.stopListening();
   nrf.disableDynamicPayloads();
   nrf.setChannel(NRF_COLONY_CH);
-  busGive('S');
   logf("[nrf] boot sniff done packets=%lu in %lums", (unsigned long)count, (unsigned long)ms);
 }
 
-// Channel sweep 0..125: count colony-pipe packets per channel (activity map).
+// 2.4 GHz energy scan: RPD (Received Power Detector, ~-64 dBm) per channel 0..125.
+// Detects ANY 2.4 GHz emitter (WiFi, BLE, colony radios) as channel activity.
+// Energy map only: no decode, no SSID (router list = WIFI/SCAN).
 static void nrfScan() {
   gfxHeader("NRF24 SCAN");
   if (!nrfReady()) { gfxRowAt(24, MAEL_RED, "NRF24 FAIL"); gfxHint("click=back"); return; }
-  if (!busTake('S')) { gfxRowAt(24, MAEL_RED, "bus busy"); gfxHint("click=back"); return; }
 
-  nrfRxColony();
   uint16_t activeCh[126];
   uint8_t activeN = 0;
-  uint32_t total = 0;
-  uint8_t buf[33];
 
   gfxHint("long=stop");
   wfBeginBusy();
   for (int ch = 0; ch <= 125 && wfBusy && !wfStopRequested(); ch++) {
     nrf.setChannel(ch);
-    nrf.startListening();
-    uint32_t c = 0;
-    uint32_t t0 = millis();
-    while (millis() - t0 < 12) {
-      if (nrf.available()) {
-        int len = nrf.getDynamicPayloadSize();
-        if (len >= 1) { nrf.read(buf, len); c++; }
-      }
+    bool hit = false;
+    for (int s = 0; s < 3 && !hit; s++) {
+      if (nrf.testRPD()) hit = true;
+      delay(2);
     }
-    nrf.stopListening();
-    while (nrf.available()) { uint8_t b[33]; nrf.read(b, 32); }  // drain
-    if (c) {
-      total += c;
-      if (activeN < 126) activeCh[activeN++] = (uint16_t)ch;
-    }
-    if ((ch & 7) == 0) gfxRowAt(24, MAEL_INDIGO, "ch=%3d pkt=%lu", ch, (unsigned long)total);
+    if (hit && activeN < 126) activeCh[activeN++] = (uint16_t)ch;
+    if ((ch & 7) == 0) gfxRowAt(24, MAEL_INDIGO, "ch=%3d hit=%u", ch, activeN);
   }
   wfEndBusy();
   nrf.setChannel(NRF_COLONY_CH);
-  busGive('S');
+  nrf.stopListening();
 
   gfxClearScreen();
   gfxHeader("NRF24 SCAN");
   if (activeN == 0) {
-    gfxRowAt(24, MAEL_INDIGO, "no nRF24 activity");
-    gfxRowAt(34, MAEL_INDIGO, "colony pipes only");
+    gfxRowAt(24, MAEL_INDIGO, "band is quiet");
+    gfxRowAt(34, MAEL_INDIGO, "RPD ~-64dBm thr");
   } else {
-    gfxRowAt(24, MAEL_INDIGO2, "active ch: %u  pkt=%lu", activeN, (unsigned long)total);
+    gfxRowAt(24, MAEL_INDIGO2, "active ch: %u / 126", activeN);
     char line[24];
     int o = 0;
     for (int i = 0; i < activeN && o < 20; i++)
@@ -331,5 +272,5 @@ static void nrfScan() {
     gfxRowAt(34, MAEL_TEXT, "%-20s", line);
   }
   gfxHint("click=back");
-  logf("[nrf] scan active=%u total=%lu", activeN, (unsigned long)total);
+  logf("[nrf] scan active=%u", activeN);
 }

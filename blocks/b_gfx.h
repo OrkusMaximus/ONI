@@ -34,6 +34,7 @@ static void gfxInit() {
   tft.setRotation(GFX_ROT);
   tft.fillScreen(MAEL_BG);
   tft.setTextDatum(TL_DATUM);
+  logf("[gfx] init done rot=%d", GFX_ROT);
 }
 // Clear screen and reset status cache.
 static void gfxClearScreen() {

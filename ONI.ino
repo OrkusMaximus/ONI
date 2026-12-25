@@ -25,7 +25,7 @@
 #include "blocks/b_settings.h"
 #include "blocks/b_web.h"
 
-#define FWVER "ONI kernel v0.16.0"
+#define FWVER "ONI kernel v0.16.1"
 #define ONI_DIAG 0
 
 enum Screen { SCR_MENU_MAIN, SCR_MENU_SUB, SCR_RUN };
@@ -191,6 +191,14 @@ static void bootSerialCmd() {
           if (!strcmp(cmd, "dflood")) wfFloodTest();
           if (!strcmp(cmd, "nrf")) nrfSelftestBoot();
           if (!strcmp(cmd, "nrfsniff")) nrfSniffBoot(5000);
+          if (!strcmp(cmd, "tft")) {
+            logf("[tft] red");   tft.fillScreen(TFT_RED);   delay(700);
+            logf("[tft] green"); tft.fillScreen(TFT_GREEN); delay(700);
+            logf("[tft] blue");  tft.fillScreen(TFT_BLUE);  delay(700);
+            logf("[tft] white"); tft.fillScreen(TFT_WHITE); delay(700);
+            tft.fillScreen(MAEL_BG);
+            logf("[tft] done");
+          }
           if (!strncmp(cmd, "dtarg", 5)) {
             char* sp = cmd + 5;
             while (*sp == ' ') sp++;

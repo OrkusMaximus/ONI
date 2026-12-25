@@ -29,8 +29,8 @@ ESP32-WROOM32 платформа для атаки на BLE, Wi-Fi и часто
 - `CC1101 TEST` - самотест CC1101: уровни MISO, версия, состояния TX/RX.
 - `NRF24 TEST` - самотест nRF24L01+: SPI-ответ, p-вариант, TX-тракт.
 - `NRF24 SNIFF` - приём пакетов на колонных pipe 00001/00002 (канал 80). Переключение канала энкодером, long press = выход.
-- `NRF24 SCAN` - перебор каналов 0-125, карта активности колонных пакетов.
-- Примечание: nRF24 - GFSK-пакетное радио 2.4 ГГц, видит только nRF24-протокол (колония/устройства). Wi-Fi не демодулирует - поиск роутеров через WIFI/SCAN.
+- `NRF24 SCAN` - карта энергии 2.4 ГГц: RPD-детектор (~-64 dBm) по каналам 0-125. Видит любой излучатель (Wi-Fi, BLE, колония), без опознания.
+- Примечание: nRF24 - GFSK-пакетное радио 2.4 ГГц. Пакеты - только nRF24-протокол (колония/устройства); Wi-Fi не демодулирует - список роутеров через WIFI/SCAN.
 
 ## Функции - SETTINGS
 
@@ -113,8 +113,8 @@ ESP32-WROOM32 attack platform. Kernel + autonomous blocks architecture.
 - `CC1101 TEST` - CC1101 selftest: MISO levels, version, TX/RX states.
 - `NRF24 TEST` - nRF24L01+ selftest: SPI response, p-variant, TX path.
 - `NRF24 SNIFF` - receive packets on colony pipes 00001/00002 (channel 80). Encoder switches channel, long press = exit.
-- `NRF24 SCAN` - channel sweep 0-125, colony packet activity map.
-- Note: nRF24 is a 2.4 GHz GFSK packet radio, sees only nRF24 protocol (colony/devices). It does not decode WiFi - use WIFI/SCAN for router search.
+- `NRF24 SCAN` - 2.4 GHz energy map: RPD detector (~-64 dBm) over channels 0-125. Detects any emitter (WiFi, BLE, colony), no identification.
+- Note: nRF24 is a 2.4 GHz GFSK packet radio. Packets: nRF24 protocol only (colony/devices); it does not decode WiFi - router list via WIFI/SCAN.
 
 ## Features - SETTINGS
 
